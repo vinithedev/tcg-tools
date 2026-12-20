@@ -9,7 +9,7 @@ name: Metagame site
 
 on:
   schedule:
-    - cron: "17 9 * * *" # every day at 09:17 UTC (06:17 in Brasília): yesterday's Challenges are over
+    - cron: "0 5 * * *" # every day at 05:00 UTC (02:00 in Brasília)
   workflow_dispatch: # "Run workflow" button in the Actions tab
   push:
     branches: [main]

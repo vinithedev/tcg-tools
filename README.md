@@ -1,33 +1,43 @@
 # TCG Tools
 
-* **Store search**: price and stock of a card list across online stores, compared with the Liga minimum
-* **Want list image**: paste the cards you are looking for and get one picture of them, with how many of each, to send on WhatsApp instead of a list in text
-* **Metagame**: MTGO Challenge win rates (non-mirror) for every format, from the Videre Project API
-
 ## Website
 
-Want list image and Metagame are also a website on GitHub Pages: https://vinithedev.github.io/tcg-tools/
+https://vinithedev.github.io/tcg-tools/
 
-The workflow `.github/workflows/metagame.yml` builds and publishes it every day at 09:17 UTC with the new Challenges, and after every push to `main` that changes the program or `data/`. Store search only works in the program (it has to open the stores' pages itself), so the website explains how to run it.
+* **Metagame**: MTGO Challenge win rates (non-mirror) for every format, from the [Videre Project API](https://videreproject.com), updated every day
+* **Want list image**: paste the cards you are looking for and get one picture of them, to send in messaging apps instead of a list in text
 
-To build the website locally (it downloads what is new first):
+## Store search (Brazil)
 
-```
-python tcg_tools.py --build-site _site
-```
+O Store search é um programa à parte, que **só funciona no seu computador** (não está no site). Ele existe para **evitar pagar frete**.
 
-`--no-update` builds it from the data already saved. To see it, run `python -m http.server -d _site 8000` and open http://localhost:8000.
+A ideia é pesquisar as lojas perto de você, onde dá para retirar as cartas sem frete, e decidir se vale mais a pena:
 
-## Install
+* comprar na loja próxima, um pouco mais caro, mas **sem pagar frete**; ou
+* comprar na **LigaMagic**, mais barato, mas **pagando frete**.
 
-Python 3.12 or newer.
+### O que ele faz
 
-```
-pip install -r requirements.txt
-```
+* Você informa as lojas (uma por linha) e a lista de cartas (uma por linha; o nome pode ser completo ou parcial).
+* Ele procura cada carta em cada loja e mostra:
+  * o **menor preço de cada carta**, com a loja, a condição e a quantidade em estoque;
+  * **todas as ofertas em estoque**, com edição, idioma, condição e extras (foil etc.), com filtro e ordenação por coluna.
+* Para cada carta há um link para abrir a busca na LigaMagic e um campo para você digitar o **preço mínimo da Liga**. O programa mostra a **diferença entre a loja e a Liga**, para você comparar com o valor do frete. O mínimo digitado fica salvo no navegador.
+* Funciona com lojas que usam a mesma plataforma de e-commerce de cartas (páginas `?view=ecom/itens` e `?view=ecom/item`). Ele respeita o `robots.txt` de cada loja e espera entre um pedido e outro, para não sobrecarregar as lojas.
 
-## Run
+Ele não pode ficar no site porque precisa abrir as páginas das lojas, e um site comum não tem permissão para isso (CORS). Por isso roda no seu computador.
 
-```
-python tcg_tools.py
-```
+### Como usar
+
+1. Instale o [Python](https://www.python.org/downloads/) 3.12 ou mais novo. No Windows, marque "Add python.exe to PATH" no instalador.
+2. Baixe o projeto: [tcg-tools (ZIP)](https://github.com/vinithedev/tcg-tools/archive/refs/heads/main.zip) e extraia.
+3. Abra um terminal na pasta `store-search` do projeto extraído e rode:
+
+   ```
+   pip install -r requirements.txt
+   python store_search.py
+   ```
+
+4. A página abre no navegador, em http://localhost:8765. Para sair, feche a janela do terminal.
+
+Os arquivos ficam na pasta [`store-search/`](store-search/) deste repositório.
