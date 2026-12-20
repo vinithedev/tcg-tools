@@ -1,0 +1,2832 @@
+{
+"Ajani, Nacatl Pariah": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "0d16e8e0-31b2-4389-afd6-783c501f6fa0",
+"img": "https://cards.scryfall.io/normal/front/0/d/0d16e8e0-31b2-4389-afd6-783c501f6fa0.jpg?1791803778",
+"mv": 2.0,
+"name": "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger",
+"type": "Legendary Creature — Cat Warrior // Legendary Planeswalker — Ajani",
+"v": 3
+},
+"Allosaurus Rider": {
+"cost": "{5}{G}{G}",
+"group": "Creatures",
+"id": "8fdaedf0-c4d2-4c2c-a183-026f06f3c360",
+"img": "https://cards.scryfall.io/normal/front/8/f/8fdaedf0-c4d2-4c2c-a183-026f06f3c360.jpg?1783938775",
+"mv": 7.0,
+"name": "Allosaurus Rider",
+"type": "Creature — Elf Warrior",
+"v": 3
+},
+"Ancient Den": {
+"cost": "",
+"group": "Lands",
+"id": "d9a7b0f6-97f9-4937-865c-e25c142c3ed7",
+"img": "https://cards.scryfall.io/normal/front/d/9/d9a7b0f6-97f9-4937-865c-e25c142c3ed7.jpg?1783906017",
+"mv": 0,
+"name": "Ancient Den",
+"type": "Artifact Land",
+"v": 3
+},
+"Annul": {
+"cost": "{U}",
+"group": "Instants",
+"id": "4feeebea-aa55-4599-ab5a-4e41a54d0dfd",
+"img": "https://cards.scryfall.io/normal/front/4/f/4feeebea-aa55-4599-ab5a-4e41a54d0dfd.jpg?1783905985",
+"mv": 1.0,
+"name": "Annul",
+"type": "Instant",
+"v": 3
+},
+"Anointer Priest": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "4f922231-bf41-47d3-8fa3-13b9baf4a0f3",
+"img": "https://cards.scryfall.io/normal/front/4/f/4f922231-bf41-47d3-8fa3-13b9baf4a0f3.jpg?1783936543",
+"mv": 2.0,
+"name": "Anointer Priest",
+"type": "Creature — Human Cleric",
+"v": 3
+},
+"Archaeomancer": {
+"cost": "{2}{U}{U}",
+"group": "Creatures",
+"id": "aac088e2-dd80-42f2-b20d-4e7a6a419e63",
+"img": "https://cards.scryfall.io/normal/front/a/a/aac088e2-dd80-42f2-b20d-4e7a6a419e63.jpg?1783908780",
+"mv": 4.0,
+"name": "Archaeomancer",
+"type": "Creature — Human Wizard",
+"v": 3
+},
+"Arena of Glory": {
+"cost": "",
+"group": "Lands",
+"id": "dd148edc-9e43-41aa-bb50-f912115d3e72",
+"img": "https://cards.scryfall.io/normal/front/d/d/dd148edc-9e43-41aa-bb50-f912115d3e72.jpg?1783911241",
+"mv": 0,
+"name": "Arena of Glory",
+"type": "Land",
+"v": 3
+},
+"Arid Mesa": {
+"cost": "",
+"group": "Lands",
+"id": "25ac5405-df7b-4097-914a-022cb18e20d4",
+"img": "https://cards.scryfall.io/normal/front/2/5/25ac5405-df7b-4097-914a-022cb18e20d4.jpg?1783926797",
+"mv": 0,
+"name": "Arid Mesa",
+"type": "Land",
+"v": 3
+},
+"Arms of Hadar": {
+"cost": "{3}{B}",
+"group": "Sorceries",
+"id": "db1fd431-8f6d-4ca5-bc0c-53881c500da1",
+"img": "https://cards.scryfall.io/normal/front/d/b/db1fd431-8f6d-4ca5-bc0c-53881c500da1.jpg?1783922768",
+"mv": 4.0,
+"name": "Arms of Hadar",
+"type": "Sorcery",
+"v": 3
+},
+"Artist's Talent": {
+"cost": "{1}{R}",
+"group": "Enchantments",
+"id": "8b9e51d9-189b-4dd6-87cb-628ea6373e81",
+"img": "https://cards.scryfall.io/normal/front/8/b/8b9e51d9-189b-4dd6-87cb-628ea6373e81.jpg?1783910825",
+"mv": 2.0,
+"name": "Artist's Talent",
+"type": "Enchantment — Class",
+"v": 3
+},
+"Atraxa, Grand Unifier": {
+"cost": "{3}{G}{W}{U}{B}",
+"group": "Creatures",
+"id": "4a1f905f-1d55-4d02-9d24-e58070793d3f",
+"img": "https://cards.scryfall.io/normal/front/4/a/4a1f905f-1d55-4d02-9d24-e58070793d3f.jpg?1783918003",
+"mv": 7.0,
+"name": "Atraxa, Grand Unifier",
+"type": "Legendary Creature — Phyrexian Angel",
+"v": 3
+},
+"Augur of Bolas": {
+"cost": "{1}{U}",
+"group": "Creatures",
+"id": "934b4a7a-f42f-401b-8411-5ecb26bafe01",
+"img": "https://cards.scryfall.io/normal/front/9/3/934b4a7a-f42f-401b-8411-5ecb26bafe01.jpg?1783908779",
+"mv": 2.0,
+"name": "Augur of Bolas",
+"type": "Creature — Merfolk Wizard",
+"v": 3
+},
+"Azorius Chancery": {
+"cost": "",
+"group": "Lands",
+"id": "50ef0ac3-e911-4d67-a751-8d86160ae843",
+"img": "https://cards.scryfall.io/normal/front/5/0/50ef0ac3-e911-4d67-a751-8d86160ae843.jpg?1783909580",
+"mv": 0,
+"name": "Azorius Chancery",
+"type": "Land",
+"v": 3
+},
+"Baleful Strix": {
+"cost": "{U}{B}",
+"group": "Creatures",
+"id": "be8439e6-f779-49f0-806a-b04995697a6a",
+"img": "https://cards.scryfall.io/normal/front/b/e/be8439e6-f779-49f0-806a-b04995697a6a.jpg?1783911902",
+"mv": 2.0,
+"name": "Baleful Strix",
+"type": "Artifact Creature — Bird",
+"v": 3
+},
+"Basilisk Gate": {
+"cost": "",
+"group": "Lands",
+"id": "4a306025-d429-4006-b7ed-bdb287e83f57",
+"img": "https://cards.scryfall.io/normal/front/4/a/4a306025-d429-4006-b7ed-bdb287e83f57.jpg?1783922660",
+"mv": 0,
+"name": "Basilisk Gate",
+"type": "Land — Gate",
+"v": 3
+},
+"Battle Screech": {
+"cost": "{2}{W}{W}",
+"group": "Sorceries",
+"id": "90301f8c-f7af-4179-8faf-9901931bba8d",
+"img": "https://cards.scryfall.io/normal/front/9/0/90301f8c-f7af-4179-8faf-9901931bba8d.jpg?1783915727",
+"mv": 4.0,
+"name": "Battle Screech",
+"type": "Sorcery",
+"v": 3
+},
+"Black Mage's Rod": {
+"cost": "{1}{B}",
+"group": "Artifacts",
+"id": "35e8f140-055f-4fc7-a765-fb030d828214",
+"img": "https://cards.scryfall.io/normal/front/3/5/35e8f140-055f-4fc7-a765-fb030d828214.jpg?1783906622",
+"mv": 2.0,
+"name": "Black Mage's Rod",
+"type": "Artifact — Equipment",
+"v": 3
+},
+"Blood Crypt": {
+"cost": "",
+"group": "Lands",
+"id": "1b7eb998-3ec0-4cbc-a416-5a1e3e5a7316",
+"img": "https://cards.scryfall.io/normal/front/1/b/1b7eb998-3ec0-4cbc-a416-5a1e3e5a7316.jpg?1784036817",
+"mv": 0,
+"name": "Blood Crypt",
+"type": "Land — Swamp Mountain",
+"v": 3
+},
+"Blood Fountain": {
+"cost": "{B}",
+"group": "Artifacts",
+"id": "1b0c4931-3260-411a-9c7d-b67c87e7aecc",
+"img": "https://cards.scryfall.io/normal/front/1/b/1b0c4931-3260-411a-9c7d-b67c87e7aecc.jpg?1783908738",
+"mv": 1.0,
+"name": "Blood Fountain",
+"type": "Artifact",
+"v": 3
+},
+"Blood Moon": {
+"cost": "{2}{R}",
+"group": "Enchantments",
+"id": "d072e9ca-aae7-45dc-8025-3ce590bae63f",
+"img": "https://cards.scryfall.io/normal/front/d/0/d072e9ca-aae7-45dc-8025-3ce590bae63f.jpg?1783930171",
+"mv": 3.0,
+"name": "Blood Moon",
+"type": "Enchantment",
+"v": 3
+},
+"Bloodstained Mire": {
+"cost": "",
+"group": "Lands",
+"id": "579743fe-f71e-4cb2-8629-d6b02ed1591d",
+"img": "https://cards.scryfall.io/normal/front/5/7/579743fe-f71e-4cb2-8629-d6b02ed1591d.jpg?1783911241",
+"mv": 0,
+"name": "Bloodstained Mire",
+"type": "Land",
+"v": 3
+},
+"Blue Elemental Blast": {
+"cost": "{U}",
+"group": "Instants",
+"id": "2f51f88f-f662-4572-a371-9a77718ed079",
+"img": "https://cards.scryfall.io/normal/front/2/f/2f51f88f-f662-4572-a371-9a77718ed079.jpg?1783935184",
+"mv": 1.0,
+"name": "Blue Elemental Blast",
+"type": "Instant",
+"v": 3
+},
+"Bojuka Bog": {
+"cost": "",
+"group": "Lands",
+"id": "55b5b094-9d2d-4d96-b90c-78fecdae725a",
+"img": "https://cards.scryfall.io/normal/front/5/5/55b5b094-9d2d-4d96-b90c-78fecdae725a.jpg?1783903734",
+"mv": 0,
+"name": "Bojuka Bog",
+"type": "Land",
+"v": 3
+},
+"Bonecrusher Giant": {
+"cost": "{2}{R}",
+"group": "Creatures",
+"id": "b5b71cd2-de35-451f-b16e-2e3936169407",
+"img": "https://cards.scryfall.io/normal/front/b/5/b5b71cd2-de35-451f-b16e-2e3936169407.jpg?1783922435",
+"mv": 3.0,
+"name": "Bonecrusher Giant // Stomp",
+"type": "Creature — Giant // Instant — Adventure",
+"v": 3
+},
+"Bonesplitter": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "690972a8-72df-4050-a353-16e45589167c",
+"img": "https://cards.scryfall.io/normal/front/6/9/690972a8-72df-4050-a353-16e45589167c.jpg?1783928693",
+"mv": 1.0,
+"name": "Bonesplitter",
+"type": "Artifact — Equipment",
+"v": 3
+},
+"Boseiju, Who Endures": {
+"cost": "",
+"group": "Lands",
+"id": "2135ac5a-187b-4dc9-8f82-34e8d1603416",
+"img": "https://cards.scryfall.io/normal/front/2/1/2135ac5a-187b-4dc9-8f82-34e8d1603416.jpg?1783923818",
+"mv": 0,
+"name": "Boseiju, Who Endures",
+"type": "Legendary Land",
+"v": 3
+},
+"Brainstorm": {
+"cost": "{U}",
+"group": "Instants",
+"id": "ec7d6864-7b6b-4f74-8474-9b9ec96b1d33",
+"img": "https://cards.scryfall.io/normal/front/e/c/ec7d6864-7b6b-4f74-8474-9b9ec96b1d33.jpg?1789599806",
+"mv": 1.0,
+"name": "Brainstorm",
+"type": "Instant",
+"v": 3
+},
+"Breath Weapon": {
+"cost": "{2}{R}",
+"group": "Instants",
+"id": "0174e40a-0ef5-4439-91e6-3fc39f482520",
+"img": "https://cards.scryfall.io/normal/front/0/1/0174e40a-0ef5-4439-91e6-3fc39f482520.jpg?1783922743",
+"mv": 3.0,
+"name": "Breath Weapon",
+"type": "Instant",
+"v": 3
+},
+"Breeding Pool": {
+"cost": "",
+"group": "Lands",
+"id": "63e4dc07-c742-41bd-8301-861637908fd1",
+"img": "https://cards.scryfall.io/normal/front/6/3/63e4dc07-c742-41bd-8301-861637908fd1.jpg?1784036820",
+"mv": 0,
+"name": "Breeding Pool",
+"type": "Land — Forest Island",
+"v": 3
+},
+"Bridgeworks Battle": {
+"cost": "{2}{G}",
+"group": "Sorceries",
+"id": "ebef3db0-2b58-4581-a79c-fbca9a059e63",
+"img": "https://cards.scryfall.io/normal/front/e/b/ebef3db0-2b58-4581-a79c-fbca9a059e63.jpg?1783911228",
+"mv": 3.0,
+"name": "Bridgeworks Battle // Tanglespan Bridgeworks",
+"type": "Sorcery // Land",
+"v": 3
+},
+"Brotherhood's End": {
+"cost": "{1}{R}{R}",
+"group": "Sorceries",
+"id": "50f7666d-0d60-4fe5-b144-286d4e47b704",
+"img": "https://cards.scryfall.io/normal/front/5/0/50f7666d-0d60-4fe5-b144-286d4e47b704.jpg?1783920075",
+"mv": 3.0,
+"name": "Brotherhood's End",
+"type": "Sorcery",
+"v": 3
+},
+"Burning-Tree Emissary": {
+"cost": "{R/G}{R/G}",
+"group": "Creatures",
+"id": "ba327a5e-bd57-4e24-b4b4-062202df30e1",
+"img": "https://cards.scryfall.io/normal/front/b/a/ba327a5e-bd57-4e24-b4b4-062202df30e1.jpg?1783921848",
+"mv": 2.0,
+"name": "Burning-Tree Emissary",
+"type": "Creature — Human Shaman",
+"v": 3
+},
+"Cache Grab": {
+"cost": "{1}{G}",
+"group": "Instants",
+"id": "dfd977dc-a7c3-4d0a-aca7-b25bd154e963",
+"img": "https://cards.scryfall.io/normal/front/d/f/dfd977dc-a7c3-4d0a-aca7-b25bd154e963.jpg?1783910811",
+"mv": 2.0,
+"name": "Cache Grab",
+"type": "Instant",
+"v": 3
+},
+"Campfire": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "34b64d10-c012-4370-b475-755c4025a348",
+"img": "https://cards.scryfall.io/normal/front/3/4/34b64d10-c012-4370-b475-755c4025a348.jpg?1783915603",
+"mv": 1.0,
+"name": "Campfire",
+"type": "Artifact",
+"v": 3
+},
+"Captain James T. Kirk": {
+"cost": "{2}{R}",
+"group": "Creatures",
+"id": "40a0466d-20bb-4ed5-858d-947fb9144580",
+"img": "https://cards.scryfall.io/normal/front/4/0/40a0466d-20bb-4ed5-858d-947fb9144580.jpg?1784036779",
+"mv": 3.0,
+"name": "Captain James T. Kirk",
+"type": "Legendary Creature — Human Officer",
+"v": 3
+},
+"Cast Down": {
+"cost": "{1}{B}",
+"group": "Instants",
+"id": "aba79021-39af-4e74-beb5-f2f508c865b2",
+"img": "https://cards.scryfall.io/normal/front/a/b/aba79021-39af-4e74-beb5-f2f508c865b2.jpg?1783922764",
+"mv": 2.0,
+"name": "Cast Down",
+"type": "Instant",
+"v": 3
+},
+"Cast into the Fire": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "2ef878cb-27b6-47d8-ad11-bd20529b0e7e",
+"img": "https://cards.scryfall.io/normal/front/2/e/2ef878cb-27b6-47d8-ad11-bd20529b0e7e.jpg?1783916289",
+"mv": 2.0,
+"name": "Cast into the Fire",
+"type": "Instant",
+"v": 3
+},
+"Celestial Colonnade": {
+"cost": "",
+"group": "Lands",
+"id": "4c830a99-595b-4aed-9f6b-85a78917f498",
+"img": "https://cards.scryfall.io/normal/front/4/c/4c830a99-595b-4aed-9f6b-85a78917f498.jpg?1783933759",
+"mv": 0,
+"name": "Celestial Colonnade",
+"type": "Land",
+"v": 3
+},
+"Celestial Purge": {
+"cost": "{1}{W}",
+"group": "Instants",
+"id": "cd38afd4-d7a4-493d-bdea-72be9a1d9a07",
+"img": "https://cards.scryfall.io/normal/front/c/d/cd38afd4-d7a4-493d-bdea-72be9a1d9a07.jpg?1783938429",
+"mv": 2.0,
+"name": "Celestial Purge",
+"type": "Instant",
+"v": 3
+},
+"Chain Lightning": {
+"cost": "{R}",
+"group": "Sorceries",
+"id": "2105a0d9-ea2e-4ffc-be08-424b5617205d",
+"img": "https://cards.scryfall.io/normal/front/2/1/2105a0d9-ea2e-4ffc-be08-424b5617205d.jpg?1783918467",
+"mv": 1.0,
+"name": "Chain Lightning",
+"type": "Sorcery",
+"v": 3
+},
+"Chainer's Edict": {
+"cost": "{1}{B}",
+"group": "Sorceries",
+"id": "a1d194d7-dccf-4421-be8f-8efdcf9fbbeb",
+"img": "https://cards.scryfall.io/normal/front/a/1/a1d194d7-dccf-4421-be8f-8efdcf9fbbeb.jpg?1793456741",
+"mv": 2.0,
+"name": "Chainer's Edict",
+"type": "Sorcery",
+"v": 3
+},
+"Citadel Gate": {
+"cost": "",
+"group": "Lands",
+"id": "c0e6f002-9a10-49a1-8604-2b8ff57732dd",
+"img": "https://cards.scryfall.io/normal/front/c/0/c0e6f002-9a10-49a1-8604-2b8ff57732dd.jpg?1783922660",
+"mv": 0,
+"name": "Citadel Gate",
+"type": "Land — Gate",
+"v": 3
+},
+"Cleansing Wildfire": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "492d77e5-acc6-41b8-8930-f39d69234919",
+"img": "https://cards.scryfall.io/normal/front/4/9/492d77e5-acc6-41b8-8930-f39d69234919.jpg?1783929361",
+"mv": 2.0,
+"name": "Cleansing Wildfire",
+"type": "Sorcery",
+"v": 3
+},
+"Clockwork Percussionist": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "10986e5a-9fc6-41e2-8352-289328245171",
+"img": "https://cards.scryfall.io/normal/front/1/0/10986e5a-9fc6-41e2-8352-289328245171.jpg?1783909471",
+"mv": 1.0,
+"name": "Clockwork Percussionist",
+"type": "Artifact Creature — Monkey Toy",
+"v": 3
+},
+"Consign to Memory": {
+"cost": "{U}",
+"group": "Instants",
+"id": "bc95af55-d1dd-4fe6-adb0-3ad6db20d986",
+"img": "https://cards.scryfall.io/normal/front/b/c/bc95af55-d1dd-4fe6-adb0-3ad6db20d986.jpg?1783911293",
+"mv": 1.0,
+"name": "Consign to Memory",
+"type": "Instant",
+"v": 3
+},
+"Contaminated Aquifer": {
+"cost": "",
+"group": "Lands",
+"id": "9fad6994-1280-4a8e-a2f5-34b4ed6ef6f5",
+"img": "https://cards.scryfall.io/normal/front/9/f/9fad6994-1280-4a8e-a2f5-34b4ed6ef6f5.jpg?1783906991",
+"mv": 0,
+"name": "Contaminated Aquifer",
+"type": "Land — Island Swamp",
+"v": 3
+},
+"Contaminated Landscape": {
+"cost": "",
+"group": "Lands",
+"id": "f9274fad-3f30-454a-8d61-d487165090d7",
+"img": "https://cards.scryfall.io/normal/front/f/9/f9274fad-3f30-454a-8d61-d487165090d7.jpg?1789599890",
+"mv": 0,
+"name": "Contaminated Landscape",
+"type": "Land",
+"v": 3
+},
+"Counterspell": {
+"cost": "{U}{U}",
+"group": "Instants",
+"id": "4f616706-ec97-4923-bb1e-11a69fbaa1f8",
+"img": "https://cards.scryfall.io/normal/front/4/f/4f616706-ec97-4923-bb1e-11a69fbaa1f8.jpg?1783909630",
+"mv": 2.0,
+"name": "Counterspell",
+"type": "Instant",
+"v": 3
+},
+"Cryogen Relic": {
+"cost": "{1}{U}",
+"group": "Artifacts",
+"id": "7bfb33b6-e2bf-498f-8c58-ae21a840cf75",
+"img": "https://cards.scryfall.io/normal/front/7/b/7bfb33b6-e2bf-498f-8c58-ae21a840cf75.jpg?1783905984",
+"mv": 2.0,
+"name": "Cryogen Relic",
+"type": "Artifact",
+"v": 3
+},
+"Crypt Rats": {
+"cost": "{2}{B}",
+"group": "Creatures",
+"id": "96916db2-5121-4ff1-880c-369744f11ecf",
+"img": "https://cards.scryfall.io/normal/front/9/6/96916db2-5121-4ff1-880c-369744f11ecf.jpg?1783933130",
+"mv": 3.0,
+"name": "Crypt Rats",
+"type": "Creature — Rat",
+"v": 3
+},
+"Dawnbringer Cleric": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "201f06ef-c180-4ce3-afaf-bec3b14c0222",
+"img": "https://cards.scryfall.io/normal/front/2/0/201f06ef-c180-4ce3-afaf-bec3b14c0222.jpg?1783922817",
+"mv": 2.0,
+"name": "Dawnbringer Cleric",
+"type": "Creature — Human Cleric",
+"v": 3
+},
+"Day's Undoing": {
+"cost": "{2}{U}",
+"group": "Sorceries",
+"id": "ac13a82d-43f5-4b96-bf5f-18e33fae921b",
+"img": "https://cards.scryfall.io/normal/front/a/c/ac13a82d-43f5-4b96-bf5f-18e33fae921b.jpg?1783915703",
+"mv": 3.0,
+"name": "Day's Undoing",
+"type": "Sorcery",
+"v": 3
+},
+"Defile": {
+"cost": "{B}",
+"group": "Instants",
+"id": "5bcb4398-edd1-41a7-a496-b12bce22ceb6",
+"img": "https://cards.scryfall.io/normal/front/5/b/5bcb4398-edd1-41a7-a496-b12bce22ceb6.jpg?1783933130",
+"mv": 1.0,
+"name": "Defile",
+"type": "Instant",
+"v": 3
+},
+"Desert": {
+"cost": "",
+"group": "Lands",
+"id": "c74e13eb-6f82-4db1-9d0d-8310f48d9f6d",
+"img": "https://cards.scryfall.io/normal/front/c/7/c74e13eb-6f82-4db1-9d0d-8310f48d9f6d.jpg?1783926159",
+"mv": 0,
+"name": "Desert",
+"type": "Land — Desert",
+"v": 3
+},
+"Desperate Ritual": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "3825b85d-07df-43b9-a8d8-930863262d83",
+"img": "https://cards.scryfall.io/normal/front/3/8/3825b85d-07df-43b9-a8d8-930863262d83.jpg?1783933809",
+"mv": 2.0,
+"name": "Desperate Ritual",
+"type": "Instant — Arcane",
+"v": 3
+},
+"Disciple of Freyalise": {
+"cost": "{3}{G}{G}{G}",
+"group": "Creatures",
+"id": "a8e9ea5a-5e10-4b77-baef-0352ff035483",
+"img": "https://cards.scryfall.io/normal/front/a/8/a8e9ea5a-5e10-4b77-baef-0352ff035483.jpg?1783911228",
+"mv": 6.0,
+"name": "Disciple of Freyalise // Garden of Freyalise",
+"type": "Creature — Elf Druid // Land",
+"v": 3
+},
+"Dispatch": {
+"cost": "{W}",
+"group": "Instants",
+"id": "99d30a21-b003-4a17-a4c5-97811f230896",
+"img": "https://cards.scryfall.io/normal/front/9/9/99d30a21-b003-4a17-a4c5-97811f230896.jpg?1783903251",
+"mv": 1.0,
+"name": "Dispatch",
+"type": "Instant",
+"v": 3
+},
+"Dispel": {
+"cost": "{U}",
+"group": "Instants",
+"id": "bceab6b3-6b64-4964-a501-ce806a6c13ad",
+"img": "https://cards.scryfall.io/normal/front/b/c/bceab6b3-6b64-4964-a501-ce806a6c13ad.jpg?1783938209",
+"mv": 1.0,
+"name": "Dispel",
+"type": "Instant",
+"v": 3
+},
+"Drossforge Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "5b46b8d8-723a-4752-b97d-29ef83bd294c",
+"img": "https://cards.scryfall.io/normal/front/5/b/5b46b8d8-723a-4752-b97d-29ef83bd294c.jpg?1783926796",
+"mv": 0,
+"name": "Drossforge Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Drown in Sorrow": {
+"cost": "{1}{B}{B}",
+"group": "Sorceries",
+"id": "4512357b-0d08-4996-9301-5853eae1ea64",
+"img": "https://cards.scryfall.io/normal/front/4/5/4512357b-0d08-4996-9301-5853eae1ea64.jpg?1783915677",
+"mv": 3.0,
+"name": "Drown in Sorrow",
+"type": "Sorcery",
+"v": 3
+},
+"Duress": {
+"cost": "{B}",
+"group": "Sorceries",
+"id": "34c3a894-ee75-4db9-a69f-711bb3cc150a",
+"img": "https://cards.scryfall.io/normal/front/3/4/34c3a894-ee75-4db9-a69f-711bb3cc150a.jpg?1783908930",
+"mv": 1.0,
+"name": "Duress",
+"type": "Sorcery",
+"v": 3
+},
+"Dust to Dust": {
+"cost": "{1}{W}{W}",
+"group": "Sorceries",
+"id": "0daac8e4-12cb-42d0-8a9b-1fbede68967b",
+"img": "https://cards.scryfall.io/normal/front/0/d/0daac8e4-12cb-42d0-8a9b-1fbede68967b.jpg?1787743258",
+"mv": 3.0,
+"name": "Dust to Dust",
+"type": "Sorcery",
+"v": 3
+},
+"Eldritch Evolution": {
+"cost": "{1}{G}{G}",
+"group": "Sorceries",
+"id": "606caf13-c0d3-4a61-9a1a-32f13b6448ab",
+"img": "https://cards.scryfall.io/normal/front/6/0/606caf13-c0d3-4a61-9a1a-32f13b6448ab.jpg?1783908101",
+"mv": 3.0,
+"name": "Eldritch Evolution",
+"type": "Sorcery",
+"v": 3
+},
+"Elegant Parlor": {
+"cost": "",
+"group": "Lands",
+"id": "72c6d541-e2cb-4d6e-acac-90a8f53b7006",
+"img": "https://cards.scryfall.io/normal/front/7/2/72c6d541-e2cb-4d6e-acac-90a8f53b7006.jpg?1783912824",
+"mv": 0,
+"name": "Elegant Parlor",
+"type": "Land — Mountain Plains",
+"v": 3
+},
+"Elesh Norn, Grand Cenobite": {
+"cost": "{5}{W}{W}",
+"group": "Creatures",
+"id": "78c2bfef-06a5-4c7f-8283-ea3fb673b7a1",
+"img": "https://cards.scryfall.io/normal/front/7/8/78c2bfef-06a5-4c7f-8283-ea3fb673b7a1.jpg?1783935557",
+"mv": 7.0,
+"name": "Elesh Norn, Grand Cenobite",
+"type": "Legendary Creature — Phyrexian Praetor",
+"v": 3
+},
+"Emperor of Bones": {
+"cost": "{1}{B}",
+"group": "Creatures",
+"id": "df9d9075-2d1e-4848-b661-816d539e05eb",
+"img": "https://cards.scryfall.io/normal/front/d/f/df9d9075-2d1e-4848-b661-816d539e05eb.jpg?1783911281",
+"mv": 2.0,
+"name": "Emperor of Bones",
+"type": "Creature — Skeleton Noble",
+"v": 3
+},
+"Empty the Warrens": {
+"cost": "{3}{R}",
+"group": "Sorceries",
+"id": "e9116aa0-1993-4f4a-9a1d-0561d0fbcba9",
+"img": "https://cards.scryfall.io/normal/front/e/9/e9116aa0-1993-4f4a-9a1d-0561d0fbcba9.jpg?1787679719",
+"mv": 4.0,
+"name": "Empty the Warrens",
+"type": "Sorcery",
+"v": 3
+},
+"End the Festivities": {
+"cost": "{R}",
+"group": "Sorceries",
+"id": "bec748e6-7245-4a71-aeee-cefed8346948",
+"img": "https://cards.scryfall.io/normal/front/b/e/bec748e6-7245-4a71-aeee-cefed8346948.jpg?1783924837",
+"mv": 1.0,
+"name": "End the Festivities",
+"type": "Sorcery",
+"v": 3
+},
+"Endurance": {
+"cost": "{1}{G}{G}",
+"group": "Creatures",
+"id": "b770471c-1bf7-4179-8418-dcd790ca5405",
+"img": "https://cards.scryfall.io/normal/front/b/7/b770471c-1bf7-4179-8418-dcd790ca5405.jpg?1783911523",
+"mv": 3.0,
+"name": "Endurance",
+"type": "Creature — Elemental Incarnation",
+"v": 3
+},
+"Envelop": {
+"cost": "{U}",
+"group": "Instants",
+"id": "e7ed250e-12d0-4ebc-9410-5711e71c6d1f",
+"img": "https://cards.scryfall.io/normal/front/e/7/e7ed250e-12d0-4ebc-9410-5711e71c6d1f.jpg?1783945129",
+"mv": 1.0,
+"name": "Envelop",
+"type": "Instant",
+"v": 3
+},
+"Ephemerate": {
+"cost": "{W}",
+"group": "Instants",
+"id": "2da5f3f8-5eef-498f-ba2c-2f3fbc3745aa",
+"img": "https://cards.scryfall.io/normal/front/2/d/2da5f3f8-5eef-498f-ba2c-2f3fbc3745aa.jpg?1783933164",
+"mv": 1.0,
+"name": "Ephemerate",
+"type": "Instant",
+"v": 3
+},
+"Erode": {
+"cost": "{W}",
+"group": "Instants",
+"id": "32e670da-7563-4f6a-a7db-4c126a440eb8",
+"img": "https://cards.scryfall.io/normal/front/3/2/32e670da-7563-4f6a-a7db-4c126a440eb8.jpg?1783903705",
+"mv": 1.0,
+"name": "Erode",
+"type": "Instant",
+"v": 3
+},
+"Eviscerator's Insight": {
+"cost": "{1}{B}",
+"group": "Instants",
+"id": "b00573bd-5bbb-4531-a0bb-a40f62b92b88",
+"img": "https://cards.scryfall.io/normal/front/b/0/b00573bd-5bbb-4531-a0bb-a40f62b92b88.jpg?1783911280",
+"mv": 2.0,
+"name": "Eviscerator's Insight",
+"type": "Instant",
+"v": 3
+},
+"Experimental Synthesizer": {
+"cost": "{R}",
+"group": "Artifacts",
+"id": "c47931c9-685d-4b83-8299-bc347224b4e8",
+"img": "https://cards.scryfall.io/normal/front/c/4/c47931c9-685d-4b83-8299-bc347224b4e8.jpg?1783923870",
+"mv": 1.0,
+"name": "Experimental Synthesizer",
+"type": "Artifact",
+"v": 3
+},
+"Extract a Confession": {
+"cost": "{1}{B}",
+"group": "Sorceries",
+"id": "256c8b6e-4031-458b-8eb9-bbfe58405a0c",
+"img": "https://cards.scryfall.io/normal/front/2/5/256c8b6e-4031-458b-8eb9-bbfe58405a0c.jpg?1783912899",
+"mv": 2.0,
+"name": "Extract a Confession",
+"type": "Sorcery",
+"v": 3
+},
+"Faerie Seer": {
+"cost": "{U}",
+"group": "Creatures",
+"id": "f0b96dc7-d046-4b64-b3a8-8bf5ac7c8f9b",
+"img": "https://cards.scryfall.io/normal/front/f/0/f0b96dc7-d046-4b64-b3a8-8bf5ac7c8f9b.jpg?1783908836",
+"mv": 1.0,
+"name": "Faerie Seer",
+"type": "Creature — Faerie Wizard",
+"v": 3
+},
+"Faithless Looting": {
+"cost": "{R}",
+"group": "Sorceries",
+"id": "fc019ffa-4461-4f3d-ab8d-e4d20e77ca0c",
+"img": "https://cards.scryfall.io/normal/front/f/c/fc019ffa-4461-4f3d-ab8d-e4d20e77ca0c.jpg?1783903774",
+"mv": 1.0,
+"name": "Faithless Looting",
+"type": "Sorcery",
+"v": 3
+},
+"Fanatical Offering": {
+"cost": "{1}{B}",
+"group": "Instants",
+"id": "d896dd52-b134-4b55-ab91-ccb05ecc50f4",
+"img": "https://cards.scryfall.io/normal/front/d/8/d896dd52-b134-4b55-ab91-ccb05ecc50f4.jpg?1783913778",
+"mv": 2.0,
+"name": "Fanatical Offering",
+"type": "Instant",
+"v": 3
+},
+"Fatal Push": {
+"cost": "{B}",
+"group": "Instants",
+"id": "6e9d8fe4-fd9b-4923-92bf-7dd6b8fa02e7",
+"img": "https://cards.scryfall.io/normal/front/6/e/6e9d8fe4-fd9b-4923-92bf-7dd6b8fa02e7.jpg?1783930180",
+"mv": 1.0,
+"name": "Fatal Push",
+"type": "Instant",
+"v": 3
+},
+"Fiery Temper": {
+"cost": "{1}{R}{R}",
+"group": "Instants",
+"id": "1d3a3a1d-c393-4a57-8a0e-5907d1722331",
+"img": "https://cards.scryfall.io/normal/front/1/d/1d3a3a1d-c393-4a57-8a0e-5907d1722331.jpg?1783908123",
+"mv": 3.0,
+"name": "Fiery Temper",
+"type": "Instant",
+"v": 3
+},
+"Fire // Ice": {
+"cost": "{1}{R} // {1}{U}",
+"group": "Instants",
+"id": "18303862-4726-4136-814f-157aa7006579",
+"img": "https://cards.scryfall.io/normal/front/1/8/18303862-4726-4136-814f-157aa7006579.jpg?1783918420",
+"mv": 4.0,
+"name": "Fire // Ice",
+"type": "Instant // Instant",
+"v": 3
+},
+"Fireblast": {
+"cost": "{4}{R}{R}",
+"group": "Instants",
+"id": "a0ab67cc-b553-4451-9cda-0e5fe3303940",
+"img": "https://cards.scryfall.io/normal/front/a/0/a0ab67cc-b553-4451-9cda-0e5fe3303940.jpg?1783918463",
+"mv": 6.0,
+"name": "Fireblast",
+"type": "Instant",
+"v": 3
+},
+"Flooded Strand": {
+"cost": "",
+"group": "Lands",
+"id": "8f85e12c-196b-4459-b81f-0c9c854e9f57",
+"img": "https://cards.scryfall.io/normal/front/8/f/8f85e12c-196b-4459-b81f-0c9c854e9f57.jpg?1783911240",
+"mv": 0,
+"name": "Flooded Strand",
+"type": "Land",
+"v": 3
+},
+"Forest": {
+"cost": "",
+"group": "Lands",
+"id": "32af9f41-89e2-4e7a-9fec-fffe79cae077",
+"img": "https://cards.scryfall.io/normal/front/3/2/32af9f41-89e2-4e7a-9fec-fffe79cae077.jpg?1783931507",
+"mv": 0,
+"name": "Forest",
+"type": "Basic Land — Forest",
+"v": 3
+},
+"Galvanic Blast": {
+"cost": "{R}",
+"group": "Instants",
+"id": "0cf8cb1e-314a-4894-82df-f9812825f52e",
+"img": "https://cards.scryfall.io/normal/front/0/c/0cf8cb1e-314a-4894-82df-f9812825f52e.jpg?1783930164",
+"mv": 1.0,
+"name": "Galvanic Blast",
+"type": "Instant",
+"v": 3
+},
+"Galvanic Discharge": {
+"cost": "{R}",
+"group": "Instants",
+"id": "32aa6e33-221f-414c-9b51-850d97a7e051",
+"img": "https://cards.scryfall.io/normal/front/3/2/32aa6e33-221f-414c-9b51-850d97a7e051.jpg?1790212085",
+"mv": 1.0,
+"name": "Galvanic Discharge",
+"type": "Instant",
+"v": 3
+},
+"Geier Reach Sanitarium": {
+"cost": "",
+"group": "Lands",
+"id": "4b9c92f0-4242-4a3e-9ede-6a4935f5c75d",
+"img": "https://cards.scryfall.io/normal/front/4/b/4b9c92f0-4242-4a3e-9ede-6a4935f5c75d.jpg?1783913830",
+"mv": 0,
+"name": "Geier Reach Sanitarium",
+"type": "Legendary Land",
+"v": 3
+},
+"Gemstone Caverns": {
+"cost": "",
+"group": "Lands",
+"id": "7f273641-c5f3-48bc-b89e-3cff52d26a0b",
+"img": "https://cards.scryfall.io/normal/front/7/f/7f273641-c5f3-48bc-b89e-3cff52d26a0b.jpg?1797246648",
+"mv": 0,
+"name": "Gemstone Caverns",
+"type": "Legendary Land",
+"v": 3
+},
+"Generous Ent": {
+"cost": "{5}{G}",
+"group": "Creatures",
+"id": "85d22d5d-3875-42ff-b51e-c6e21db201f5",
+"img": "https://cards.scryfall.io/normal/front/8/5/85d22d5d-3875-42ff-b51e-c6e21db201f5.jpg?1783916266",
+"mv": 6.0,
+"name": "Generous Ent",
+"type": "Creature — Treefolk",
+"v": 3
+},
+"Ghalta, Stampede Tyrant": {
+"cost": "{5}{G}{G}{G}",
+"group": "Creatures",
+"id": "72e805e9-69be-45c1-aa04-f460641a0c1e",
+"img": "https://cards.scryfall.io/normal/front/7/2/72e805e9-69be-45c1-aa04-f460641a0c1e.jpg?1783913747",
+"mv": 8.0,
+"name": "Ghalta, Stampede Tyrant",
+"type": "Legendary Creature — Elder Dinosaur",
+"v": 3
+},
+"Ghostly Flicker": {
+"cost": "{2}{U}",
+"group": "Instants",
+"id": "dc143ba3-2a58-4980-9fa0-a05a9e9ed082",
+"img": "https://cards.scryfall.io/normal/front/d/c/dc143ba3-2a58-4980-9fa0-a05a9e9ed082.jpg?1783915697",
+"mv": 3.0,
+"name": "Ghostly Flicker",
+"type": "Instant",
+"v": 3
+},
+"Giant's Boulder": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "ce254758-c928-4b43-a952-13fac1845668",
+"img": "https://cards.scryfall.io/normal/front/c/e/ce254758-c928-4b43-a952-13fac1845668.jpg?1785497186",
+"mv": 1.0,
+"name": "Giant's Boulder",
+"type": "Artifact",
+"v": 3
+},
+"Gingerbrute": {
+"cost": "{1}",
+"group": "Creatures",
+"id": "81ff4bca-f552-4e89-affe-31d6c91c82fc",
+"img": "https://cards.scryfall.io/normal/front/8/1/81ff4bca-f552-4e89-affe-31d6c91c82fc.jpg?1783908607",
+"mv": 1.0,
+"name": "Gingerbrute",
+"type": "Artifact Creature — Food Golem",
+"v": 3
+},
+"Glacial Floodplain": {
+"cost": "",
+"group": "Lands",
+"id": "9de5fadd-4559-479f-b45d-abe792f0f6e5",
+"img": "https://cards.scryfall.io/normal/front/9/d/9de5fadd-4559-479f-b45d-abe792f0f6e5.jpg?1783928177",
+"mv": 0,
+"name": "Glacial Floodplain",
+"type": "Snow Land — Plains Island",
+"v": 3
+},
+"Glint Hawk": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "284c4710-4183-4743-9c8b-515cc98cbbb8",
+"img": "https://cards.scryfall.io/normal/front/2/8/284c4710-4183-4743-9c8b-515cc98cbbb8.jpg?1783941745",
+"mv": 1.0,
+"name": "Glint Hawk",
+"type": "Creature — Bird",
+"v": 3
+},
+"Glorious Gale": {
+"cost": "{1}{U}",
+"group": "Instants",
+"id": "6e1057de-5710-415c-9a51-1d8bd86021a3",
+"img": "https://cards.scryfall.io/normal/front/6/e/6e1057de-5710-415c-9a51-1d8bd86021a3.jpg?1783916317",
+"mv": 2.0,
+"name": "Glorious Gale",
+"type": "Instant",
+"v": 3
+},
+"Goblin Bombardment": {
+"cost": "{1}{R}",
+"group": "Enchantments",
+"id": "e262f55e-9239-4a97-a19e-9b08fb34502e",
+"img": "https://cards.scryfall.io/normal/front/e/2/e262f55e-9239-4a97-a19e-9b08fb34502e.jpg?1783926784",
+"mv": 2.0,
+"name": "Goblin Bombardment",
+"type": "Enchantment",
+"v": 3
+},
+"Goblin Bushwhacker": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "4085a5bf-a71b-4c73-9b39-0dcc328fe11b",
+"img": "https://cards.scryfall.io/normal/front/4/0/4085a5bf-a71b-4c73-9b39-0dcc328fe11b.jpg?1783942145",
+"mv": 1.0,
+"name": "Goblin Bushwhacker",
+"type": "Creature — Goblin Warrior",
+"v": 3
+},
+"Goblin Tomb Raider": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "018160fe-f602-43f5-8495-241a08eaa69c",
+"img": "https://cards.scryfall.io/normal/front/0/1/018160fe-f602-43f5-8495-241a08eaa69c.jpg?1783913759",
+"mv": 1.0,
+"name": "Goblin Tomb Raider",
+"type": "Creature — Goblin Pirate",
+"v": 3
+},
+"God-Pharaoh's Faithful": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "9cb8a25b-2ad0-4ffe-b41a-6b3f8b48c1e9",
+"img": "https://cards.scryfall.io/normal/front/9/c/9cb8a25b-2ad0-4ffe-b41a-6b3f8b48c1e9.jpg?1783936061",
+"mv": 1.0,
+"name": "God-Pharaoh's Faithful",
+"type": "Creature — Human Wizard",
+"v": 3
+},
+"Godless Shrine": {
+"cost": "",
+"group": "Lands",
+"id": "8fbd1ae0-3d4c-492a-a1ea-85a95fa3d7b6",
+"img": "https://cards.scryfall.io/normal/front/8/f/8fbd1ae0-3d4c-492a-a1ea-85a95fa3d7b6.jpg?1784036826",
+"mv": 0,
+"name": "Godless Shrine",
+"type": "Land — Plains Swamp",
+"v": 3
+},
+"Goldhound": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "c059e4b4-1542-4b5c-810a-9f0abac5792b",
+"img": "https://cards.scryfall.io/normal/front/c/0/c059e4b4-1542-4b5c-810a-9f0abac5792b.jpg?1783923118",
+"mv": 1.0,
+"name": "Goldhound",
+"type": "Artifact Creature — Treasure Dog",
+"v": 3
+},
+"Goldmeadow Nomad": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "00ddbe6c-11de-4bc6-aabe-d6d8385a838a",
+"img": "https://cards.scryfall.io/normal/front/0/0/00ddbe6c-11de-4bc6-aabe-d6d8385a838a.jpg?1783904506",
+"mv": 1.0,
+"name": "Goldmeadow Nomad",
+"type": "Creature — Kithkin Scout",
+"v": 3
+},
+"Goldmire Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "3235954d-a1b1-4822-b177-1691347d1e58",
+"img": "https://cards.scryfall.io/normal/front/3/2/3235954d-a1b1-4822-b177-1691347d1e58.jpg?1783917096",
+"mv": 0,
+"name": "Goldmire Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Gorilla Shaman": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "c8f8ee19-3a88-40fa-85d8-386ffe06efd7",
+"img": "https://cards.scryfall.io/normal/front/c/8/c8f8ee19-3a88-40fa-85d8-386ffe06efd7.jpg?1783926782",
+"mv": 1.0,
+"name": "Gorilla Shaman",
+"type": "Creature — Ape Shaman",
+"v": 3
+},
+"Grab the Prize": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "50895202-f1a1-4840-a11a-55b78b8b5929",
+"img": "https://cards.scryfall.io/normal/front/5/0/50895202-f1a1-4840-a11a-55b78b8b5929.jpg?1783909469",
+"mv": 2.0,
+"name": "Grab the Prize",
+"type": "Sorcery",
+"v": 3
+},
+"Grapeshot": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "e3e2d90a-3557-49d5-9986-cb50fd31f396",
+"img": "https://cards.scryfall.io/normal/front/e/3/e3e2d90a-3557-49d5-9986-cb50fd31f396.jpg?1783903011",
+"mv": 2.0,
+"name": "Grapeshot",
+"type": "Sorcery",
+"v": 3
+},
+"Great Furnace": {
+"cost": "",
+"group": "Lands",
+"id": "74c5bb44-d72c-4c1a-a38f-86b4a8f49ae1",
+"img": "https://cards.scryfall.io/normal/front/7/4/74c5bb44-d72c-4c1a-a38f-86b4a8f49ae1.jpg?1783906013",
+"mv": 0,
+"name": "Great Furnace",
+"type": "Artifact Land",
+"v": 3
+},
+"Griselbrand": {
+"cost": "{4}{B}{B}{B}{B}",
+"group": "Creatures",
+"id": "4069e510-f3f3-4668-9f13-3546fa9bc7c3",
+"img": "https://cards.scryfall.io/normal/front/4/0/4069e510-f3f3-4668-9f13-3546fa9bc7c3.jpg?1797248856",
+"mv": 8.0,
+"name": "Griselbrand",
+"type": "Legendary Creature — Demon",
+"v": 3
+},
+"Guardian of the Guildpact": {
+"cost": "{3}{W}",
+"group": "Creatures",
+"id": "c8dd004b-01e4-4fe1-a164-9f2ea8d7d88e",
+"img": "https://cards.scryfall.io/normal/front/c/8/c8dd004b-01e4-4fe1-a164-9f2ea8d7d88e.jpg?1783943445",
+"mv": 4.0,
+"name": "Guardian of the Guildpact",
+"type": "Creature — Spirit",
+"v": 3
+},
+"Guide of Souls": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "76c3cad2-1e25-4abe-878d-9194de6fcc27",
+"img": "https://cards.scryfall.io/normal/front/7/6/76c3cad2-1e25-4abe-878d-9194de6fcc27.jpg?1790212061",
+"mv": 1.0,
+"name": "Guide of Souls",
+"type": "Creature — Human Cleric",
+"v": 3
+},
+"Guttersnipe": {
+"cost": "{2}{R}",
+"group": "Creatures",
+"id": "f6bb1ffc-2251-4655-b8f9-4c8047dd5d5f",
+"img": "https://cards.scryfall.io/normal/front/f/6/f6bb1ffc-2251-4655-b8f9-4c8047dd5d5f.jpg?1785497556",
+"mv": 3.0,
+"name": "Guttersnipe",
+"type": "Creature — Goblin Shaman",
+"v": 3
+},
+"Hallowed Fountain": {
+"cost": "",
+"group": "Lands",
+"id": "b7285986-7e08-4969-86ef-452dc5bfdd9f",
+"img": "https://cards.scryfall.io/normal/front/b/7/b7285986-7e08-4969-86ef-452dc5bfdd9f.jpg?1784036830",
+"mv": 0,
+"name": "Hallowed Fountain",
+"type": "Land — Plains Island",
+"v": 3
+},
+"Hedge Maze": {
+"cost": "",
+"group": "Lands",
+"id": "5260f8ae-805b-4eae-badf-62de0f768867",
+"img": "https://cards.scryfall.io/normal/front/5/2/5260f8ae-805b-4eae-badf-62de0f768867.jpg?1783912824",
+"mv": 0,
+"name": "Hedge Maze",
+"type": "Land — Forest Island",
+"v": 3
+},
+"Hex Magic": {
+"cost": "{2}{R}",
+"group": "Sorceries",
+"id": "259bed47-1950-43ae-8efd-3009537529a8",
+"img": "https://cards.scryfall.io/normal/front/2/5/259bed47-1950-43ae-8efd-3009537529a8.jpg?1783902932",
+"mv": 3.0,
+"name": "Hex Magic",
+"type": "Sorcery — Arcane",
+"v": 3
+},
+"Highway Robbery": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "31a88429-9204-4a23-a7a8-babbd6bab79f",
+"img": "https://cards.scryfall.io/normal/front/3/1/31a88429-9204-4a23-a7a8-babbd6bab79f.jpg?1783911819",
+"mv": 2.0,
+"name": "Highway Robbery",
+"type": "Sorcery",
+"v": 3
+},
+"Holy Light": {
+"cost": "{2}{W}",
+"group": "Instants",
+"id": "34fbb723-2507-489a-acf1-22ac0dcbcd9c",
+"img": "https://cards.scryfall.io/normal/front/3/4/34fbb723-2507-489a-acf1-22ac0dcbcd9c.jpg?1783942964",
+"mv": 3.0,
+"name": "Holy Light",
+"type": "Instant",
+"v": 3
+},
+"Hooting Mandrills": {
+"cost": "{5}{G}",
+"group": "Creatures",
+"id": "6dfbd094-1d59-4539-80e1-595227d3e64d",
+"img": "https://cards.scryfall.io/normal/front/6/d/6dfbd094-1d59-4539-80e1-595227d3e64d.jpg?1783933789",
+"mv": 6.0,
+"name": "Hooting Mandrills",
+"type": "Creature — Ape",
+"v": 3
+},
+"Hydroblast": {
+"cost": "{U}",
+"group": "Instants",
+"id": "4c9c9b16-5567-4473-95e6-622292f77336",
+"img": "https://cards.scryfall.io/normal/front/4/c/4c9c9b16-5567-4473-95e6-622292f77336.jpg?1783937613",
+"mv": 1.0,
+"name": "Hydroblast",
+"type": "Instant",
+"v": 3
+},
+"Ichor Wellspring": {
+"cost": "{2}",
+"group": "Artifacts",
+"id": "1ccdb407-ac8f-4736-89d3-ab0d086096ea",
+"img": "https://cards.scryfall.io/normal/front/1/c/1ccdb407-ac8f-4736-89d3-ab0d086096ea.jpg?1783927513",
+"mv": 2.0,
+"name": "Ichor Wellspring",
+"type": "Artifact",
+"v": 3
+},
+"Into the Flood Maw": {
+"cost": "{U}",
+"group": "Instants",
+"id": "50b9575a-53d9-4df7-b86c-cda021107d3f",
+"img": "https://cards.scryfall.io/normal/front/5/0/50b9575a-53d9-4df7-b86c-cda021107d3f.jpg?1783910850",
+"mv": 1.0,
+"name": "Into the Flood Maw",
+"type": "Instant",
+"v": 3
+},
+"Inventor's Axe": {
+"cost": "{R}",
+"group": "Artifacts",
+"id": "3b2f918c-bd02-4a63-b4c2-ca204c77b208",
+"img": "https://cards.scryfall.io/normal/front/3/b/3b2f918c-bd02-4a63-b4c2-ca204c77b208.jpg?1783911269",
+"mv": 1.0,
+"name": "Inventor's Axe",
+"type": "Artifact — Equipment",
+"v": 3
+},
+"Island": {
+"cost": "",
+"group": "Lands",
+"id": "acf7b664-3e75-4018-81f6-2a14ab59f258",
+"img": "https://cards.scryfall.io/normal/front/a/c/acf7b664-3e75-4018-81f6-2a14ab59f258.jpg?1783931508",
+"mv": 0,
+"name": "Island",
+"type": "Basic Land — Island",
+"v": 3
+},
+"Isochron Scepter": {
+"cost": "{2}",
+"group": "Artifacts",
+"id": "2aa24fe0-e275-4307-b26c-2a656068a451",
+"img": "https://cards.scryfall.io/normal/front/2/a/2aa24fe0-e275-4307-b26c-2a656068a451.jpg?1783930107",
+"mv": 2.0,
+"name": "Isochron Scepter",
+"type": "Artifact",
+"v": 3
+},
+"Journey to Nowhere": {
+"cost": "{1}{W}",
+"group": "Enchantments",
+"id": "4686b51c-e02b-48c1-bafe-e8d08a5407b9",
+"img": "https://cards.scryfall.io/normal/front/4/6/4686b51c-e02b-48c1-bafe-e8d08a5407b9.jpg?1783941252",
+"mv": 2.0,
+"name": "Journey to Nowhere",
+"type": "Enchantment",
+"v": 3
+},
+"Kessig Flamebreather": {
+"cost": "{1}{R}",
+"group": "Creatures",
+"id": "303ad78a-b02a-44dc-afe6-7f95781a5062",
+"img": "https://cards.scryfall.io/normal/front/3/0/303ad78a-b02a-44dc-afe6-7f95781a5062.jpg?1783924832",
+"mv": 2.0,
+"name": "Kessig Flamebreather",
+"type": "Creature — Human Shaman",
+"v": 3
+},
+"Khalni Garden": {
+"cost": "",
+"group": "Lands",
+"id": "3e0f6ae6-b303-405a-8efa-91de9692768e",
+"img": "https://cards.scryfall.io/normal/front/3/e/3e0f6ae6-b303-405a-8efa-91de9692768e.jpg?1783934242",
+"mv": 0,
+"name": "Khalni Garden",
+"type": "Land",
+"v": 3
+},
+"Kor Skyfisher": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "d7501662-1216-4e08-bd2b-e0a459057942",
+"img": "https://cards.scryfall.io/normal/front/d/7/d7501662-1216-4e08-bd2b-e0a459057942.jpg?1783936681",
+"mv": 2.0,
+"name": "Kor Skyfisher",
+"type": "Creature — Kor Soldier",
+"v": 3
+},
+"Krark-Clan Shaman": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "975f9ea8-af2c-456f-acd0-ffa9ea0d98c1",
+"img": "https://cards.scryfall.io/normal/front/9/7/975f9ea8-af2c-456f-acd0-ffa9ea0d98c1.jpg?1783944539",
+"mv": 1.0,
+"name": "Krark-Clan Shaman",
+"type": "Creature — Goblin Shaman",
+"v": 3
+},
+"Lapse of Certainty": {
+"cost": "{2}{W}",
+"group": "Instants",
+"id": "ec609036-dfbf-47de-9a3a-762aea4196d4",
+"img": "https://cards.scryfall.io/normal/front/e/c/ec609036-dfbf-47de-9a3a-762aea4196d4.jpg?1783942493",
+"mv": 3.0,
+"name": "Lapse of Certainty",
+"type": "Instant",
+"v": 3
+},
+"Last Breath": {
+"cost": "{1}{W}",
+"group": "Instants",
+"id": "12cca37a-7efd-4b01-bf96-15d0a032524d",
+"img": "https://cards.scryfall.io/normal/front/1/2/12cca37a-7efd-4b01-bf96-15d0a032524d.jpg?1783921935",
+"mv": 2.0,
+"name": "Last Breath",
+"type": "Instant",
+"v": 3
+},
+"Lava Dart": {
+"cost": "{R}",
+"group": "Instants",
+"id": "b16dd041-451d-4914-8c46-aa315a90d802",
+"img": "https://cards.scryfall.io/normal/front/b/1/b16dd041-451d-4914-8c46-aa315a90d802.jpg?1783933110",
+"mv": 1.0,
+"name": "Lava Dart",
+"type": "Instant",
+"v": 3
+},
+"Lembas": {
+"cost": "{2}",
+"group": "Artifacts",
+"id": "3b46aacf-b31a-4380-9e4b-82795fbaba3b",
+"img": "https://cards.scryfall.io/normal/front/3/b/3b46aacf-b31a-4380-9e4b-82795fbaba3b.jpg?1783916239",
+"mv": 2.0,
+"name": "Lembas",
+"type": "Artifact — Food",
+"v": 3
+},
+"Leyline Binding": {
+"cost": "{5}{W}",
+"group": "Enchantments",
+"id": "3c3ac3dd-35db-447f-8674-37b4680a1ef7",
+"img": "https://cards.scryfall.io/normal/front/3/c/3c3ac3dd-35db-447f-8674-37b4680a1ef7.jpg?1783921363",
+"mv": 6.0,
+"name": "Leyline Binding",
+"type": "Enchantment",
+"v": 3
+},
+"Leyline of the Guildpact": {
+"cost": "{G/W}{G/U}{B/G}{R/G}",
+"group": "Enchantments",
+"id": "bf6e59be-f959-4f4a-8c2d-b7c441e88135",
+"img": "https://cards.scryfall.io/normal/front/b/f/bf6e59be-f959-4f4a-8c2d-b7c441e88135.jpg?1783912844",
+"mv": 4.0,
+"name": "Leyline of the Guildpact",
+"type": "Enchantment",
+"v": 3
+},
+"Lightning Bolt": {
+"cost": "{R}",
+"group": "Instants",
+"id": "7673784e-db4b-43a1-8d55-1bb9fc1e284f",
+"img": "https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg?1783903008",
+"mv": 1.0,
+"name": "Lightning Bolt",
+"type": "Instant",
+"v": 3
+},
+"Lunarch Veteran": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "438e3302-daf9-436b-8b08-24b3f33295f6",
+"img": "https://cards.scryfall.io/normal/front/4/3/438e3302-daf9-436b-8b08-24b3f33295f6.jpg?1783908183",
+"mv": 1.0,
+"name": "Lunarch Veteran // Luminous Phantom",
+"type": "Creature — Human Cleric // Creature — Spirit Cleric",
+"v": 3
+},
+"Lórien Revealed": {
+"cost": "{3}{U}{U}",
+"group": "Sorceries",
+"id": "209204c7-aae5-4768-91b8-89c8c4d4a97f",
+"img": "https://cards.scryfall.io/normal/front/2/0/209204c7-aae5-4768-91b8-89c8c4d4a97f.jpg?1785497454",
+"mv": 5.0,
+"name": "Lórien Revealed",
+"type": "Sorcery",
+"v": 3
+},
+"Makeshift Munitions": {
+"cost": "{1}{R}",
+"group": "Enchantments",
+"id": "60715b6d-b223-431a-85d8-27d7c05469b2",
+"img": "https://cards.scryfall.io/normal/front/6/0/60715b6d-b223-431a-85d8-27d7c05469b2.jpg?1783915648",
+"mv": 2.0,
+"name": "Makeshift Munitions",
+"type": "Enchantment",
+"v": 3
+},
+"Malevolent Rumble": {
+"cost": "{1}{G}",
+"group": "Sorceries",
+"id": "a178cfe8-f9fa-4255-88d0-54a0bed079f5",
+"img": "https://cards.scryfall.io/normal/front/a/1/a178cfe8-f9fa-4255-88d0-54a0bed079f5.jpg?1796038092",
+"mv": 2.0,
+"name": "Malevolent Rumble",
+"type": "Sorcery",
+"v": 3
+},
+"Manamorphose": {
+"cost": "{1}{R/G}",
+"group": "Instants",
+"id": "faf9070e-14be-4ce5-a19a-6addc79359c1",
+"img": "https://cards.scryfall.io/normal/front/f/a/faf9070e-14be-4ce5-a19a-6addc79359c1.jpg?1783930129",
+"mv": 2.0,
+"name": "Manamorphose",
+"type": "Instant",
+"v": 3
+},
+"Manor Gate": {
+"cost": "",
+"group": "Lands",
+"id": "793d4978-9e00-453d-8dc2-6d51ad6c26b7",
+"img": "https://cards.scryfall.io/normal/front/7/9/793d4978-9e00-453d-8dc2-6d51ad6c26b7.jpg?1783922657",
+"mv": 0,
+"name": "Manor Gate",
+"type": "Land — Gate",
+"v": 3
+},
+"Marsh Flats": {
+"cost": "",
+"group": "Lands",
+"id": "9db3ba6d-eb7f-4f5b-9a3b-c6239c3baa42",
+"img": "https://cards.scryfall.io/normal/front/9/d/9db3ba6d-eb7f-4f5b-9a3b-c6239c3baa42.jpg?1783926796",
+"mv": 0,
+"name": "Marsh Flats",
+"type": "Land",
+"v": 3
+},
+"Mask of Law and Grace": {
+"cost": "{W}",
+"group": "Enchantments",
+"id": "6bd97150-b405-4bb5-b5a8-fceda4a45ebb",
+"img": "https://cards.scryfall.io/normal/front/6/b/6bd97150-b405-4bb5-b5a8-fceda4a45ebb.jpg?1783946085",
+"mv": 1.0,
+"name": "Mask of Law and Grace",
+"type": "Enchantment — Aura",
+"v": 3
+},
+"Meeting of Minds": {
+"cost": "{3}{U}",
+"group": "Instants",
+"id": "508b8650-c283-4e54-abdc-32ec2fb1ee34",
+"img": "https://cards.scryfall.io/normal/front/5/0/508b8650-c283-4e54-abdc-32ec2fb1ee34.jpg?1783917031",
+"mv": 4.0,
+"name": "Meeting of Minds",
+"type": "Instant",
+"v": 3
+},
+"Melded Moxite": {
+"cost": "{1}{R}",
+"group": "Artifacts",
+"id": "474c067f-eb24-4ae8-b4c0-f6f8e24cdb2a",
+"img": "https://cards.scryfall.io/normal/front/4/7/474c067f-eb24-4ae8-b4c0-f6f8e24cdb2a.jpg?1783905952",
+"mv": 2.0,
+"name": "Melded Moxite",
+"type": "Artifact",
+"v": 3
+},
+"Meticulous Archive": {
+"cost": "",
+"group": "Lands",
+"id": "652236c2-84ef-45e4-b5fc-ed6170bc3d6c",
+"img": "https://cards.scryfall.io/normal/front/6/5/652236c2-84ef-45e4-b5fc-ed6170bc3d6c.jpg?1783912824",
+"mv": 0,
+"name": "Meticulous Archive",
+"type": "Land — Plains Island",
+"v": 3
+},
+"Mistvault Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "9f36a6e2-3e51-4a30-a225-10cfe6650b9d",
+"img": "https://cards.scryfall.io/normal/front/9/f/9f36a6e2-3e51-4a30-a225-10cfe6650b9d.jpg?1783926795",
+"mv": 0,
+"name": "Mistvault Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Misty Rainforest": {
+"cost": "",
+"group": "Lands",
+"id": "88231c0d-0cc8-44ec-bf95-81d1710ac141",
+"img": "https://cards.scryfall.io/normal/front/8/8/88231c0d-0cc8-44ec-bf95-81d1710ac141.jpg?1783926795",
+"mv": 0,
+"name": "Misty Rainforest",
+"type": "Land",
+"v": 3
+},
+"Monumental Henge": {
+"cost": "",
+"group": "Lands",
+"id": "62907e7b-e531-4f51-9a69-7e60ae525775",
+"img": "https://cards.scryfall.io/normal/front/6/2/62907e7b-e531-4f51-9a69-7e60ae525775.jpg?1783911239",
+"mv": 0,
+"name": "Monumental Henge",
+"type": "Land",
+"v": 3
+},
+"Mortuary Mire": {
+"cost": "",
+"group": "Lands",
+"id": "058f30e5-64a9-4d6b-b7a6-0fd95d460cae",
+"img": "https://cards.scryfall.io/normal/front/0/5/058f30e5-64a9-4d6b-b7a6-0fd95d460cae.jpg?1783922373",
+"mv": 0,
+"name": "Mortuary Mire",
+"type": "Land",
+"v": 3
+},
+"Mountain": {
+"cost": "",
+"group": "Lands",
+"id": "53fb7b99-9e47-46a6-9c8a-88e28b5197f1",
+"img": "https://cards.scryfall.io/normal/front/5/3/53fb7b99-9e47-46a6-9c8a-88e28b5197f1.jpg?1783931511",
+"mv": 0,
+"name": "Mountain",
+"type": "Basic Land — Mountain",
+"v": 3
+},
+"Mukotai Ambusher": {
+"cost": "{3}{B}",
+"group": "Creatures",
+"id": "0adf3293-c1e0-447c-8231-26fa9476a262",
+"img": "https://cards.scryfall.io/normal/front/0/a/0adf3293-c1e0-447c-8231-26fa9476a262.jpg?1783923879",
+"mv": 4.0,
+"name": "Mukotai Ambusher",
+"type": "Artifact Creature — Rat Ninja",
+"v": 3
+},
+"Mulldrifter": {
+"cost": "{4}{U}",
+"group": "Creatures",
+"id": "3de308cc-14ac-407e-99e7-568572ecd0e7",
+"img": "https://cards.scryfall.io/normal/front/3/d/3de308cc-14ac-407e-99e7-568572ecd0e7.jpg?1783904564",
+"mv": 5.0,
+"name": "Mulldrifter",
+"type": "Creature — Elemental",
+"v": 3
+},
+"Murmuring Mystic": {
+"cost": "{3}{U}",
+"group": "Creatures",
+"id": "d3fbbf86-d784-4dd0-b3f1-818c2a74a940",
+"img": "https://cards.scryfall.io/normal/front/d/3/d3fbbf86-d784-4dd0-b3f1-818c2a74a940.jpg?1783908836",
+"mv": 4.0,
+"name": "Murmuring Mystic",
+"type": "Creature — Human Wizard",
+"v": 3
+},
+"Mycosynth Wellspring": {
+"cost": "{2}",
+"group": "Artifacts",
+"id": "c11c16ff-1786-4426-86b0-d7beb7a71798",
+"img": "https://cards.scryfall.io/normal/front/c/1/c11c16ff-1786-4426-86b0-d7beb7a71798.jpg?1783927508",
+"mv": 2.0,
+"name": "Mycosynth Wellspring",
+"type": "Artifact",
+"v": 3
+},
+"Myr Enforcer": {
+"cost": "{7}",
+"group": "Creatures",
+"id": "78a6ec6a-b59d-4c39-a0fa-7e1d2a8a0df3",
+"img": "https://cards.scryfall.io/normal/front/7/8/78a6ec6a-b59d-4c39-a0fa-7e1d2a8a0df3.jpg?1783908606",
+"mv": 7.0,
+"name": "Myr Enforcer",
+"type": "Artifact Creature — Myr",
+"v": 3
+},
+"Mystical Dispute": {
+"cost": "{2}{U}",
+"group": "Instants",
+"id": "fbe04cb8-a8b9-4241-baae-b398a2509a3a",
+"img": "https://cards.scryfall.io/normal/front/f/b/fbe04cb8-a8b9-4241-baae-b398a2509a3a.jpg?1783932655",
+"mv": 3.0,
+"name": "Mystical Dispute",
+"type": "Instant",
+"v": 3
+},
+"Narset, Parter of Veils": {
+"cost": "{1}{U}{U}",
+"group": "Planeswalkers",
+"id": "4e6e5c63-b6e5-4756-bf23-6c6f8669442d",
+"img": "https://cards.scryfall.io/normal/front/4/e/4e6e5c63-b6e5-4756-bf23-6c6f8669442d.jpg?1783915440",
+"mv": 3.0,
+"name": "Narset, Parter of Veils",
+"type": "Legendary Planeswalker — Narset",
+"v": 3
+},
+"Navigator's Compass": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "6a283135-7a51-4cf7-82a6-7e50894e64a5",
+"img": "https://cards.scryfall.io/normal/front/6/a/6a283135-7a51-4cf7-82a6-7e50894e64a5.jpg?1783934955",
+"mv": 1.0,
+"name": "Navigator's Compass",
+"type": "Artifact",
+"v": 3
+},
+"Negate": {
+"cost": "{1}{U}",
+"group": "Instants",
+"id": "52d58fe4-6070-4022-9cd7-c35a11b44525",
+"img": "https://cards.scryfall.io/normal/front/5/2/52d58fe4-6070-4022-9cd7-c35a11b44525.jpg?1783904112",
+"mv": 2.0,
+"name": "Negate",
+"type": "Instant",
+"v": 3
+},
+"Neoform": {
+"cost": "{G}{U}",
+"group": "Sorceries",
+"id": "92d8f67e-4f2f-4a1f-b190-7c3f39e477e4",
+"img": "https://cards.scryfall.io/normal/front/9/2/92d8f67e-4f2f-4a1f-b190-7c3f39e477e4.jpg?1783933392",
+"mv": 2.0,
+"name": "Neoform",
+"type": "Sorcery",
+"v": 3
+},
+"Nihil Spellbomb": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "e5892a23-efae-4731-9b8f-41c87960fe93",
+"img": "https://cards.scryfall.io/normal/front/e/5/e5892a23-efae-4731-9b8f-41c87960fe93.jpg?1783935110",
+"mv": 1.0,
+"name": "Nihil Spellbomb",
+"type": "Artifact",
+"v": 3
+},
+"Ninja of the Deep Hours": {
+"cost": "{3}{U}",
+"group": "Creatures",
+"id": "fb245a12-4cbd-4291-af67-f3677ca822dc",
+"img": "https://cards.scryfall.io/normal/front/f/b/fb245a12-4cbd-4291-af67-f3677ca822dc.jpg?1783908836",
+"mv": 4.0,
+"name": "Ninja of the Deep Hours",
+"type": "Creature — Human Ninja",
+"v": 3
+},
+"Nourishing Shoal": {
+"cost": "{X}{G}{G}",
+"group": "Instants",
+"id": "9472cd09-0b0a-49c9-ab10-ec5b73ddb74b",
+"img": "https://cards.scryfall.io/normal/front/9/4/9472cd09-0b0a-49c9-ab10-ec5b73ddb74b.jpg?1783933789",
+"mv": 2.0,
+"name": "Nourishing Shoal",
+"type": "Instant — Arcane",
+"v": 3
+},
+"Obsidian Charmaw": {
+"cost": "{3}{R}{R}",
+"group": "Creatures",
+"id": "ee6d08be-a6fc-44a5-932d-b6a8705534c0",
+"img": "https://cards.scryfall.io/normal/front/e/e/ee6d08be-a6fc-44a5-932d-b6a8705534c0.jpg?1783926840",
+"mv": 5.0,
+"name": "Obsidian Charmaw",
+"type": "Creature — Dragon",
+"v": 3
+},
+"Ocelot Pride": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "89cf6f57-230f-497e-a14e-ad1e8737fd42",
+"img": "https://cards.scryfall.io/normal/front/8/9/89cf6f57-230f-497e-a14e-ad1e8737fd42.jpg?1783911298",
+"mv": 1.0,
+"name": "Ocelot Pride",
+"type": "Creature — Cat",
+"v": 3
+},
+"Okiba-Gang Shinobi": {
+"cost": "{3}{B}{B}",
+"group": "Creatures",
+"id": "402bbbd8-b490-4a5c-9083-f0103c8712cb",
+"img": "https://cards.scryfall.io/normal/front/4/0/402bbbd8-b490-4a5c-9083-f0103c8712cb.jpg?1783936836",
+"mv": 5.0,
+"name": "Okiba-Gang Shinobi",
+"type": "Creature — Rat Ninja",
+"v": 3
+},
+"Orim's Chant": {
+"cost": "{W}",
+"group": "Instants",
+"id": "ee241079-1e5a-4224-b9cb-4fd3e0da687c",
+"img": "https://cards.scryfall.io/normal/front/e/e/ee241079-1e5a-4224-b9cb-4fd3e0da687c.jpg?1783911218",
+"mv": 1.0,
+"name": "Orim's Chant",
+"type": "Instant",
+"v": 3
+},
+"Otawara, Soaring City": {
+"cost": "",
+"group": "Lands",
+"id": "486d7edc-d983-41f0-8b78-c99aecd72996",
+"img": "https://cards.scryfall.io/normal/front/4/8/486d7edc-d983-41f0-8b78-c99aecd72996.jpg?1783923816",
+"mv": 0,
+"name": "Otawara, Soaring City",
+"type": "Legendary Land",
+"v": 3
+},
+"Overgrown Tomb": {
+"cost": "",
+"group": "Lands",
+"id": "ad7e18e2-c033-4b6c-86e8-d0e5cc824cfd",
+"img": "https://cards.scryfall.io/normal/front/a/d/ad7e18e2-c033-4b6c-86e8-d0e5cc824cfd.jpg?1793894789",
+"mv": 0,
+"name": "Overgrown Tomb",
+"type": "Land — Swamp Forest",
+"v": 3
+},
+"Pact of Negation": {
+"cost": "{0}",
+"group": "Instants",
+"id": "1ed4c0bb-b710-44a1-b8bc-6bd11c27b8b8",
+"img": "https://cards.scryfall.io/normal/front/1/e/1ed4c0bb-b710-44a1-b8bc-6bd11c27b8b8.jpg?1783927843",
+"mv": 0,
+"name": "Pact of Negation",
+"type": "Instant",
+"v": 3
+},
+"Past in Flames": {
+"cost": "{3}{R}",
+"group": "Sorceries",
+"id": "2b7472f4-37b0-439f-b4ac-80706d40d191",
+"img": "https://cards.scryfall.io/normal/front/2/b/2b7472f4-37b0-439f-b4ac-80706d40d191.jpg?1783936642",
+"mv": 4.0,
+"name": "Past in Flames",
+"type": "Sorcery",
+"v": 3
+},
+"Perilous Landscape": {
+"cost": "",
+"group": "Lands",
+"id": "fec4ca25-ef4c-4500-9bec-60d29c060b83",
+"img": "https://cards.scryfall.io/normal/front/f/e/fec4ca25-ef4c-4500-9bec-60d29c060b83.jpg?1789599914",
+"mv": 0,
+"name": "Perilous Landscape",
+"type": "Land",
+"v": 3
+},
+"Pest Control": {
+"cost": "{W}{B}",
+"group": "Sorceries",
+"id": "a4a01b92-dafb-4ea6-8eff-29f881f6be24",
+"img": "https://cards.scryfall.io/normal/front/a/4/a4a01b92-dafb-4ea6-8eff-29f881f6be24.jpg?1783911996",
+"mv": 2.0,
+"name": "Pest Control",
+"type": "Sorcery",
+"v": 3
+},
+"Plains": {
+"cost": "",
+"group": "Lands",
+"id": "a9891b7b-fc52-470c-9f74-292ae665f378",
+"img": "https://cards.scryfall.io/normal/front/a/9/a9891b7b-fc52-470c-9f74-292ae665f378.jpg?1783931510",
+"mv": 0,
+"name": "Plains",
+"type": "Basic Land — Plains",
+"v": 3
+},
+"Planar Genesis": {
+"cost": "{G}{U}",
+"group": "Instants",
+"id": "7fc9a10b-c9f9-4129-a671-ced0917ce78b",
+"img": "https://cards.scryfall.io/normal/front/7/f/7fc9a10b-c9f9-4129-a671-ced0917ce78b.jpg?1783911246",
+"mv": 2.0,
+"name": "Planar Genesis",
+"type": "Instant",
+"v": 3
+},
+"Plunder the Trollshaws": {
+"cost": "{1}{U}",
+"group": "Instants",
+"id": "afb73190-b9bd-4744-a011-a37cd9c0148d",
+"img": "https://cards.scryfall.io/normal/front/a/f/afb73190-b9bd-4744-a011-a37cd9c0148d.jpg?1785496438",
+"mv": 2.0,
+"name": "Plunder the Trollshaws",
+"type": "Instant",
+"v": 3
+},
+"Polluted Delta": {
+"cost": "",
+"group": "Lands",
+"id": "6e288374-2b71-4ace-b1d2-a19fee6cb4af",
+"img": "https://cards.scryfall.io/normal/front/6/e/6e288374-2b71-4ace-b1d2-a19fee6cb4af.jpg?1783911240",
+"mv": 0,
+"name": "Polluted Delta",
+"type": "Land",
+"v": 3
+},
+"Preordain": {
+"cost": "{U}",
+"group": "Sorceries",
+"id": "dd29a0e5-c1de-4e8a-8866-715e9f9cde1f",
+"img": "https://cards.scryfall.io/normal/front/d/d/dd29a0e5-c1de-4e8a-8866-715e9f9cde1f.jpg?1783907099",
+"mv": 1.0,
+"name": "Preordain",
+"type": "Sorcery",
+"v": 3
+},
+"Prismatic Ending": {
+"cost": "{X}{W}",
+"group": "Sorceries",
+"id": "825969b9-3c70-4fca-8cab-696e9ca7cdb2",
+"img": "https://cards.scryfall.io/normal/front/8/2/825969b9-3c70-4fca-8cab-696e9ca7cdb2.jpg?1783926888",
+"mv": 1.0,
+"name": "Prismatic Ending",
+"type": "Sorcery",
+"v": 3
+},
+"Prismatic Strands": {
+"cost": "{2}{W}",
+"group": "Instants",
+"id": "efd85985-abc1-430a-9210-63109c90a82d",
+"img": "https://cards.scryfall.io/normal/front/e/f/efd85985-abc1-430a-9210-63109c90a82d.jpg?1783932788",
+"mv": 3.0,
+"name": "Prismatic Strands",
+"type": "Instant",
+"v": 3
+},
+"Psychic Frog": {
+"cost": "{U}{B}",
+"group": "Creatures",
+"id": "68924203-c3d9-41ce-8ca8-c6dd491eb3ca",
+"img": "https://cards.scryfall.io/normal/front/6/8/68924203-c3d9-41ce-8ca8-c6dd491eb3ca.jpg?1783911246",
+"mv": 2.0,
+"name": "Psychic Frog",
+"type": "Creature — Frog",
+"v": 3
+},
+"Pyretic Ritual": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "1e577638-a7ed-4bcc-90fb-0cffe87d5a28",
+"img": "https://cards.scryfall.io/normal/front/1/e/1e577638-a7ed-4bcc-90fb-0cffe87d5a28.jpg?1783941802",
+"mv": 2.0,
+"name": "Pyretic Ritual",
+"type": "Instant",
+"v": 3
+},
+"Pyroblast": {
+"cost": "{R}",
+"group": "Instants",
+"id": "b029eb9a-dd7a-40c2-96c4-0063d9cc002c",
+"img": "https://cards.scryfall.io/normal/front/b/0/b029eb9a-dd7a-40c2-96c4-0063d9cc002c.jpg?1783937576",
+"mv": 1.0,
+"name": "Pyroblast",
+"type": "Instant",
+"v": 3
+},
+"Quantum Riddler": {
+"cost": "{3}{U}{U}",
+"group": "Creatures",
+"id": "120be808-ff3b-4fca-96a1-4db6b9825856",
+"img": "https://cards.scryfall.io/normal/front/1/2/120be808-ff3b-4fca-96a1-4db6b9825856.jpg?1783905977",
+"mv": 5.0,
+"name": "Quantum Riddler",
+"type": "Creature — Sphinx",
+"v": 3
+},
+"Ragavan, Nimble Pilferer": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "a9738cda-adb1-47fb-9f4c-ecd930228c4d",
+"img": "https://cards.scryfall.io/normal/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835",
+"mv": 1.0,
+"name": "Ragavan, Nimble Pilferer",
+"type": "Legendary Creature — Monkey Pirate",
+"v": 3
+},
+"Ral, Monsoon Mage": {
+"cost": "{1}{R}",
+"group": "Creatures",
+"id": "438d8a26-ddc9-4829-8aff-22d6af6575cf",
+"img": "https://cards.scryfall.io/normal/front/4/3/438d8a26-ddc9-4829-8aff-22d6af6575cf.jpg?1783911228",
+"mv": 2.0,
+"name": "Ral, Monsoon Mage // Ral, Leyline Prodigy",
+"type": "Legendary Creature — Human Wizard // Legendary Planeswalker — Ral",
+"v": 3
+},
+"Rally at the Hornburg": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "ee7292f7-1c7e-449c-9c52-7584d6a14c2c",
+"img": "https://cards.scryfall.io/normal/front/e/e/ee7292f7-1c7e-449c-9c52-7584d6a14c2c.jpg?1783916278",
+"mv": 2.0,
+"name": "Rally at the Hornburg",
+"type": "Sorcery",
+"v": 3
+},
+"Rancid Earth": {
+"cost": "{1}{B}{B}",
+"group": "Sorceries",
+"id": "23d07a96-85ba-4714-94a5-4a8125954f58",
+"img": "https://cards.scryfall.io/normal/front/2/3/23d07a96-85ba-4714-94a5-4a8125954f58.jpg?1783945152",
+"mv": 3.0,
+"name": "Rancid Earth",
+"type": "Sorcery",
+"v": 3
+},
+"Raucous Theater": {
+"cost": "",
+"group": "Lands",
+"id": "b598c93e-dae1-4d71-a9e4-917abf76d2d0",
+"img": "https://cards.scryfall.io/normal/front/b/5/b598c93e-dae1-4d71-a9e4-917abf76d2d0.jpg?1783912823",
+"mv": 0,
+"name": "Raucous Theater",
+"type": "Land — Swamp Mountain",
+"v": 3
+},
+"Razorgrass Ambush": {
+"cost": "{1}{W}",
+"group": "Instants",
+"id": "57065dca-f90e-4184-bbc4-95d726a4160b",
+"img": "https://cards.scryfall.io/normal/front/5/7/57065dca-f90e-4184-bbc4-95d726a4160b.jpg?1783911235",
+"mv": 2.0,
+"name": "Razorgrass Ambush // Razorgrass Field",
+"type": "Instant // Land",
+"v": 3
+},
+"Razortide Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "0bbd24cd-48f7-40d7-9741-f30108f04b84",
+"img": "https://cards.scryfall.io/normal/front/0/b/0bbd24cd-48f7-40d7-9741-f30108f04b84.jpg?1783906009",
+"mv": 0,
+"name": "Razortide Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Reckless Impulse": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "5bca43d8-7c69-47f4-8f82-48dd2b6a7cba",
+"img": "https://cards.scryfall.io/normal/front/5/b/5bca43d8-7c69-47f4-8f82-48dd2b6a7cba.jpg?1785981560",
+"mv": 2.0,
+"name": "Reckless Impulse",
+"type": "Sorcery",
+"v": 3
+},
+"Reckless Lackey": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "912fcd14-5e81-418c-997b-771f2f38f63d",
+"img": "https://cards.scryfall.io/normal/front/9/1/912fcd14-5e81-418c-997b-771f2f38f63d.jpg?1783911816",
+"mv": 1.0,
+"name": "Reckless Lackey",
+"type": "Creature — Goblin Pirate",
+"v": 3
+},
+"Reckoner's Bargain": {
+"cost": "{1}{B}",
+"group": "Instants",
+"id": "6338942d-d650-4571-8ec6-4d658792c53e",
+"img": "https://cards.scryfall.io/normal/front/6/3/6338942d-d650-4571-8ec6-4d658792c53e.jpg?1783923877",
+"mv": 2.0,
+"name": "Reckoner's Bargain",
+"type": "Instant",
+"v": 3
+},
+"Red Elemental Blast": {
+"cost": "{R}",
+"group": "Instants",
+"id": "70a45e9b-699e-425a-9f3d-267274830d3e",
+"img": "https://cards.scryfall.io/normal/front/7/0/70a45e9b-699e-425a-9f3d-267274830d3e.jpg?1783935140",
+"mv": 1.0,
+"name": "Red Elemental Blast",
+"type": "Instant",
+"v": 3
+},
+"Refurbished Familiar": {
+"cost": "{3}{B}",
+"group": "Creatures",
+"id": "b338e078-629c-4cac-bd1d-e1f0a132728d",
+"img": "https://cards.scryfall.io/normal/front/b/3/b338e078-629c-4cac-bd1d-e1f0a132728d.jpg?1783911277",
+"mv": 4.0,
+"name": "Refurbished Familiar",
+"type": "Artifact Creature — Zombie Rat",
+"v": 3
+},
+"Relic of Progenitus": {
+"cost": "{1}",
+"group": "Artifacts",
+"id": "436cd66c-0622-43cd-8748-af4d21a2db3f",
+"img": "https://cards.scryfall.io/normal/front/4/3/436cd66c-0622-43cd-8748-af4d21a2db3f.jpg?1783937543",
+"mv": 1.0,
+"name": "Relic of Progenitus",
+"type": "Artifact",
+"v": 3
+},
+"Rest in Peace": {
+"cost": "{1}{W}",
+"group": "Enchantments",
+"id": "d108c2b1-236e-4b8d-8445-d9749ccc4fea",
+"img": "https://cards.scryfall.io/normal/front/d/1/d108c2b1-236e-4b8d-8445-d9749ccc4fea.jpg?1783912003",
+"mv": 2.0,
+"name": "Rest in Peace",
+"type": "Enchantment",
+"v": 3
+},
+"Ruby Medallion": {
+"cost": "{2}",
+"group": "Artifacts",
+"id": "630febf5-58ff-4dab-a5a8-575ebc5435a6",
+"img": "https://cards.scryfall.io/normal/front/6/3/630febf5-58ff-4dab-a5a8-575ebc5435a6.jpg?1783911209",
+"mv": 2.0,
+"name": "Ruby Medallion",
+"type": "Artifact",
+"v": 3
+},
+"Rustvale Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "da54e458-1d4f-45f0-a225-99eb9c4049fb",
+"img": "https://cards.scryfall.io/normal/front/d/a/da54e458-1d4f-45f0-a225-99eb9c4049fb.jpg?1783906007",
+"mv": 0,
+"name": "Rustvale Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Sacred Cat": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "08891c78-13c1-4d84-aa9c-78346b3b7d18",
+"img": "https://cards.scryfall.io/normal/front/0/8/08891c78-13c1-4d84-aa9c-78346b3b7d18.jpg?1783936533",
+"mv": 1.0,
+"name": "Sacred Cat",
+"type": "Creature — Cat",
+"v": 3
+},
+"Sacred Foundry": {
+"cost": "",
+"group": "Lands",
+"id": "a7758cc6-4e18-48a5-8720-5f42b5cd9d31",
+"img": "https://cards.scryfall.io/normal/front/a/7/a7758cc6-4e18-48a5-8720-5f42b5cd9d31.jpg?1784036842",
+"mv": 0,
+"name": "Sacred Foundry",
+"type": "Land — Mountain Plains",
+"v": 3
+},
+"Sagu Wildling": {
+"cost": "{4}{G}",
+"group": "Creatures",
+"id": "d8b43b00-f4d1-436c-bf3f-6d414cd4ce38",
+"img": "https://cards.scryfall.io/normal/front/d/8/d8b43b00-f4d1-436c-bf3f-6d414cd4ce38.jpg?1783907334",
+"mv": 5.0,
+"name": "Sagu Wildling // Roost Seek",
+"type": "Creature — Dragon // Sorcery — Omen",
+"v": 3
+},
+"Sanctifier en-Vec": {
+"cost": "{W}{W}",
+"group": "Creatures",
+"id": "f8c3cca4-23c0-4c14-ab56-51ba011f5974",
+"img": "https://cards.scryfall.io/normal/front/f/8/f8c3cca4-23c0-4c14-ab56-51ba011f5974.jpg?1783926886",
+"mv": 2.0,
+"name": "Sanctifier en-Vec",
+"type": "Creature — Human Cleric",
+"v": 3
+},
+"Sanctum Prelate": {
+"cost": "{1}{W}{W}",
+"group": "Creatures",
+"id": "1d95a7dd-2803-4164-8979-d7e8e8085ca2",
+"img": "https://cards.scryfall.io/normal/front/1/d/1d95a7dd-2803-4164-8979-d7e8e8085ca2.jpg?1783937362",
+"mv": 3.0,
+"name": "Sanctum Prelate",
+"type": "Creature — Human Cleric",
+"v": 3
+},
+"Scalding Tarn": {
+"cost": "",
+"group": "Lands",
+"id": "71e491c5-8c07-449b-b2f1-ffa052e6d311",
+"img": "https://cards.scryfall.io/normal/front/7/1/71e491c5-8c07-449b-b2f1-ffa052e6d311.jpg?1783926793",
+"mv": 0,
+"name": "Scalding Tarn",
+"type": "Land",
+"v": 3
+},
+"Scion of Draco": {
+"cost": "{12}",
+"group": "Creatures",
+"id": "3e7da55c-7f05-46b2-aa3c-17f8d5df46bb",
+"img": "https://cards.scryfall.io/normal/front/3/e/3e7da55c-7f05-46b2-aa3c-17f8d5df46bb.jpg?1797747365",
+"mv": 12.0,
+"name": "Scion of Draco",
+"type": "Artifact Creature — Dragon",
+"v": 3
+},
+"Sea Gate Oracle": {
+"cost": "{2}{U}",
+"group": "Creatures",
+"id": "498743ce-0ca5-488a-ae5e-d348b274bf3b",
+"img": "https://cards.scryfall.io/normal/front/4/9/498743ce-0ca5-488a-ae5e-d348b274bf3b.jpg?1783928322",
+"mv": 3.0,
+"name": "Sea Gate Oracle",
+"type": "Creature — Human Wizard",
+"v": 3
+},
+"Searing Blaze": {
+"cost": "{R}{R}",
+"group": "Instants",
+"id": "f659d464-13dd-49e2-a842-098dcba49659",
+"img": "https://cards.scryfall.io/normal/front/f/6/f659d464-13dd-49e2-a842-098dcba49659.jpg?1783940758",
+"mv": 2.0,
+"name": "Searing Blaze",
+"type": "Instant",
+"v": 3
+},
+"Seasoned Pyromancer": {
+"cost": "{1}{R}{R}",
+"group": "Creatures",
+"id": "1427f615-8430-426e-a669-f9fe12033ac4",
+"img": "https://cards.scryfall.io/normal/front/1/4/1427f615-8430-426e-a669-f9fe12033ac4.jpg?1783921882",
+"mv": 3.0,
+"name": "Seasoned Pyromancer",
+"type": "Creature — Human Shaman",
+"v": 3
+},
+"Seat of the Synod": {
+"cost": "",
+"group": "Lands",
+"id": "57a194b3-2899-4dee-977a-c77df0b94dfe",
+"img": "https://cards.scryfall.io/normal/front/5/7/57a194b3-2899-4dee-977a-c77df0b94dfe.jpg?1783906005",
+"mv": 0,
+"name": "Seat of the Synod",
+"type": "Artifact Land",
+"v": 3
+},
+"Seething Landscape": {
+"cost": "",
+"group": "Lands",
+"id": "661fc907-7003-45c6-820c-9616e9a71c30",
+"img": "https://cards.scryfall.io/normal/front/6/6/661fc907-7003-45c6-820c-9616e9a71c30.jpg?1783911238",
+"mv": 0,
+"name": "Seething Landscape",
+"type": "Land",
+"v": 3
+},
+"Selesnya Guildgate": {
+"cost": "",
+"group": "Lands",
+"id": "6718d4e7-768e-473f-8064-a68422e977f6",
+"img": "https://cards.scryfall.io/normal/front/6/7/6718d4e7-768e-473f-8064-a68422e977f6.jpg?1783908899",
+"mv": 0,
+"name": "Selesnya Guildgate",
+"type": "Land — Gate",
+"v": 3
+},
+"Sewer-veillance Cam": {
+"cost": "{U}",
+"group": "Artifacts",
+"id": "ab47a37b-b66d-4f70-9bf0-4d5ed6b518f3",
+"img": "https://cards.scryfall.io/normal/front/a/b/ab47a37b-b66d-4f70-9bf0-4d5ed6b518f3.jpg?1783904112",
+"mv": 1.0,
+"name": "Sewer-veillance Cam",
+"type": "Artifact",
+"v": 3
+},
+"Shattered Landscape": {
+"cost": "",
+"group": "Lands",
+"id": "f8373e5a-94bb-4aa0-bd09-13a01e0cb02a",
+"img": "https://cards.scryfall.io/normal/front/f/8/f8373e5a-94bb-4aa0-bd09-13a01e0cb02a.jpg?1783906970",
+"mv": 0,
+"name": "Shattered Landscape",
+"type": "Land",
+"v": 3
+},
+"Silence": {
+"cost": "{W}",
+"group": "Instants",
+"id": "1c2b13b1-31f0-4676-88a7-53f3a190e9a2",
+"img": "https://cards.scryfall.io/normal/front/1/c/1c2b13b1-31f0-4676-88a7-53f3a190e9a2.jpg?1783939940",
+"mv": 1.0,
+"name": "Silence",
+"type": "Instant",
+"v": 3
+},
+"Silverbluff Bridge": {
+"cost": "",
+"group": "Lands",
+"id": "8f14540a-479f-4a3c-8e5b-f482caf48451",
+"img": "https://cards.scryfall.io/normal/front/8/f/8f14540a-479f-4a3c-8e5b-f482caf48451.jpg?1783906005",
+"mv": 0,
+"name": "Silverbluff Bridge",
+"type": "Artifact Land",
+"v": 3
+},
+"Sink into Stupor": {
+"cost": "{1}{U}{U}",
+"group": "Instants",
+"id": "5358b87a-1a29-426d-b165-40c97da2c14d",
+"img": "https://cards.scryfall.io/normal/front/5/3/5358b87a-1a29-426d-b165-40c97da2c14d.jpg?1783911236",
+"mv": 3.0,
+"name": "Sink into Stupor // Soporific Springs",
+"type": "Instant // Land",
+"v": 3
+},
+"Skred": {
+"cost": "{R}",
+"group": "Instants",
+"id": "b3d6d42a-7607-4361-acc4-7f3cb956bfc9",
+"img": "https://cards.scryfall.io/normal/front/b/3/b3d6d42a-7607-4361-acc4-7f3cb956bfc9.jpg?1783943335",
+"mv": 1.0,
+"name": "Skred",
+"type": "Instant",
+"v": 3
+},
+"Smash to Smithereens": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "655c489f-bffb-45a4-8e7c-2d1a35220197",
+"img": "https://cards.scryfall.io/normal/front/6/5/655c489f-bffb-45a4-8e7c-2d1a35220197.jpg?1783938326",
+"mv": 2.0,
+"name": "Smash to Smithereens",
+"type": "Instant",
+"v": 3
+},
+"Snap": {
+"cost": "{1}{U}",
+"group": "Instants",
+"id": "f13406c6-f208-402a-94d3-a94a24f03563",
+"img": "https://cards.scryfall.io/normal/front/f/1/f13406c6-f208-402a-94d3-a94a24f03563.jpg?1783918488",
+"mv": 2.0,
+"name": "Snap",
+"type": "Instant",
+"v": 3
+},
+"Sneaky Snacker": {
+"cost": "{U}{B}",
+"group": "Creatures",
+"id": "0e3aedae-e4bb-48e3-9f8b-bea0430df306",
+"img": "https://cards.scryfall.io/normal/front/0/e/0e3aedae-e4bb-48e3-9f8b-bea0430df306.jpg?1783911245",
+"mv": 2.0,
+"name": "Sneaky Snacker",
+"type": "Creature — Faerie Rogue",
+"v": 3
+},
+"Snow-Covered Forest": {
+"cost": "",
+"group": "Lands",
+"id": "1c59fc48-704b-4187-b9d3-2a2cff6dd54b",
+"img": "https://cards.scryfall.io/normal/front/1/c/1c59fc48-704b-4187-b9d3-2a2cff6dd54b.jpg?1783933062",
+"mv": 0,
+"name": "Snow-Covered Forest",
+"type": "Basic Snow Land — Forest",
+"v": 3
+},
+"Snow-Covered Island": {
+"cost": "",
+"group": "Lands",
+"id": "8ac1fceb-8427-409c-98a4-9a5c1ff980b4",
+"img": "https://cards.scryfall.io/normal/front/8/a/8ac1fceb-8427-409c-98a4-9a5c1ff980b4.jpg?1783933063",
+"mv": 0,
+"name": "Snow-Covered Island",
+"type": "Basic Snow Land — Island",
+"v": 3
+},
+"Snow-Covered Mountain": {
+"cost": "",
+"group": "Lands",
+"id": "d2209e6f-1d9d-43bb-a314-a8fefc509e78",
+"img": "https://cards.scryfall.io/normal/front/d/2/d2209e6f-1d9d-43bb-a314-a8fefc509e78.jpg?1783933063",
+"mv": 0,
+"name": "Snow-Covered Mountain",
+"type": "Basic Snow Land — Mountain",
+"v": 3
+},
+"Snow-Covered Plains": {
+"cost": "",
+"group": "Lands",
+"id": "7a961768-6166-4852-b518-23eb4cced47d",
+"img": "https://cards.scryfall.io/normal/front/7/a/7a961768-6166-4852-b518-23eb4cced47d.jpg?1783933064",
+"mv": 0,
+"name": "Snow-Covered Plains",
+"type": "Basic Snow Land — Plains",
+"v": 3
+},
+"Snow-Covered Wastes": {
+"cost": "",
+"group": "Lands",
+"id": "ad21a874-525e-4d11-bd8e-bc44918bec40",
+"img": "https://cards.scryfall.io/normal/front/a/d/ad21a874-525e-4d11-bd8e-bc44918bec40.jpg?1783911204",
+"mv": 0,
+"name": "Snow-Covered Wastes",
+"type": "Basic Snow Land",
+"v": 3
+},
+"Snuff Out": {
+"cost": "{3}{B}",
+"group": "Instants",
+"id": "75bbe89f-09af-494e-b58e-271f64bde4b5",
+"img": "https://cards.scryfall.io/normal/front/7/5/75bbe89f-09af-494e-b58e-271f64bde4b5.jpg?1783938751",
+"mv": 4.0,
+"name": "Snuff Out",
+"type": "Instant",
+"v": 3
+},
+"Solitude": {
+"cost": "{3}{W}{W}",
+"group": "Creatures",
+"id": "47a6234f-309f-4e03-9263-66da48b57153",
+"img": "https://cards.scryfall.io/normal/front/4/7/47a6234f-309f-4e03-9263-66da48b57153.jpg?1783926885",
+"mv": 5.0,
+"name": "Solitude",
+"type": "Creature — Elemental Incarnation",
+"v": 3
+},
+"Spara's Headquarters": {
+"cost": "",
+"group": "Lands",
+"id": "7363f1fb-9af3-4212-921f-d59533faf0e5",
+"img": "https://cards.scryfall.io/normal/front/7/3/7363f1fb-9af3-4212-921f-d59533faf0e5.jpg?1783923052",
+"mv": 0,
+"name": "Spara's Headquarters",
+"type": "Land — Forest Plains Island",
+"v": 3
+},
+"Spell Pierce": {
+"cost": "{U}",
+"group": "Instants",
+"id": "8dd4374f-0301-4b2e-bc99-2cd19568cb3b",
+"img": "https://cards.scryfall.io/normal/front/8/d/8dd4374f-0301-4b2e-bc99-2cd19568cb3b.jpg?1783907902",
+"mv": 1.0,
+"name": "Spell Pierce",
+"type": "Instant",
+"v": 3
+},
+"Spellstutter Sprite": {
+"cost": "{1}{U}",
+"group": "Creatures",
+"id": "3899605d-2203-4ab6-9ff5-69490382eea4",
+"img": "https://cards.scryfall.io/normal/front/3/8/3899605d-2203-4ab6-9ff5-69490382eea4.jpg?1783939994",
+"mv": 2.0,
+"name": "Spellstutter Sprite",
+"type": "Creature — Faerie Wizard",
+"v": 3
+},
+"Standard Bearer": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "e0f8e16a-55f0-4147-a01a-dba7938f31c4",
+"img": "https://cards.scryfall.io/normal/front/e/0/e0f8e16a-55f0-4147-a01a-dba7938f31c4.jpg?1783945354",
+"mv": 2.0,
+"name": "Standard Bearer",
+"type": "Creature — Human Flagbearer",
+"v": 3
+},
+"Static Prison": {
+"cost": "{W}",
+"group": "Enchantments",
+"id": "dd16222e-349c-4a2b-a7c8-8eb35a8ab332",
+"img": "https://cards.scryfall.io/normal/front/d/d/dd16222e-349c-4a2b-a7c8-8eb35a8ab332.jpg?1783911296",
+"mv": 1.0,
+"name": "Static Prison",
+"type": "Enchantment",
+"v": 3
+},
+"Steam Vents": {
+"cost": "",
+"group": "Lands",
+"id": "a83903c7-fd51-4526-aed2-359e946fea36",
+"img": "https://cards.scryfall.io/normal/front/a/8/a83903c7-fd51-4526-aed2-359e946fea36.jpg?1784036844",
+"mv": 0,
+"name": "Steam Vents",
+"type": "Land — Island Mountain",
+"v": 3
+},
+"Stonehorn Dignitary": {
+"cost": "{3}{W}",
+"group": "Creatures",
+"id": "c3797f7f-489d-4735-af56-6359e0fa0a6b",
+"img": "https://cards.scryfall.io/normal/front/c/3/c3797f7f-489d-4735-af56-6359e0fa0a6b.jpg?1783941097",
+"mv": 4.0,
+"name": "Stonehorn Dignitary",
+"type": "Creature — Rhino Soldier",
+"v": 3
+},
+"Stubborn Denial": {
+"cost": "{U}",
+"group": "Instants",
+"id": "6f8626c4-306f-4e9d-8840-2bb73fe87e87",
+"img": "https://cards.scryfall.io/normal/front/6/f/6f8626c4-306f-4e9d-8840-2bb73fe87e87.jpg?1783939084",
+"mv": 1.0,
+"name": "Stubborn Denial",
+"type": "Instant",
+"v": 3
+},
+"Summoner's Pact": {
+"cost": "{0}",
+"group": "Instants",
+"id": "ee0f88ac-8a90-4057-b0e6-c15fbd02da38",
+"img": "https://cards.scryfall.io/normal/front/e/e/ee0f88ac-8a90-4057-b0e6-c15fbd02da38.jpg?1783927768",
+"mv": 0,
+"name": "Summoner's Pact",
+"type": "Instant",
+"v": 3
+},
+"Sunbaked Canyon": {
+"cost": "",
+"group": "Lands",
+"id": "c36820fa-ee86-4206-9a0d-737a67cf5208",
+"img": "https://cards.scryfall.io/normal/front/c/3/c36820fa-ee86-4206-9a0d-737a67cf5208.jpg?1783933065",
+"mv": 0,
+"name": "Sunbaked Canyon",
+"type": "Land",
+"v": 3
+},
+"Sunscape Familiar": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "9621f341-bf85-4b77-bf19-2fb013b4c955",
+"img": "https://cards.scryfall.io/normal/front/9/6/9621f341-bf85-4b77-bf19-2fb013b4c955.jpg?1783945627",
+"mv": 2.0,
+"name": "Sunscape Familiar",
+"type": "Creature — Wall",
+"v": 3
+},
+"Suplex": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "f61693a2-7042-44e0-85ba-9bf12ab94e7e",
+"img": "https://cards.scryfall.io/normal/front/f/6/f61693a2-7042-44e0-85ba-9bf12ab94e7e.jpg?1783906595",
+"mv": 2.0,
+"name": "Suplex",
+"type": "Sorcery",
+"v": 3
+},
+"Supreme Verdict": {
+"cost": "{1}{W}{W}{U}",
+"group": "Sorceries",
+"id": "3892f1c5-937e-4ef4-b6f9-e0c0ded070d0",
+"img": "https://cards.scryfall.io/normal/front/3/8/3892f1c5-937e-4ef4-b6f9-e0c0ded070d0.jpg?1783912514",
+"mv": 4.0,
+"name": "Supreme Verdict",
+"type": "Sorcery",
+"v": 3
+},
+"Surgical Extraction": {
+"cost": "{B/P}",
+"group": "Instants",
+"id": "e15d76ac-1c23-4503-8225-375ac2bf2fb6",
+"img": "https://cards.scryfall.io/normal/front/e/1/e15d76ac-1c23-4503-8225-375ac2bf2fb6.jpg?1783921896",
+"mv": 1.0,
+"name": "Surgical Extraction",
+"type": "Instant",
+"v": 3
+},
+"Swamp": {
+"cost": "",
+"group": "Lands",
+"id": "02cb5cfd-018e-4c5e-bef1-166262aa5f1d",
+"img": "https://cards.scryfall.io/normal/front/0/2/02cb5cfd-018e-4c5e-bef1-166262aa5f1d.jpg?1783931508",
+"mv": 0,
+"name": "Swamp",
+"type": "Basic Land — Swamp",
+"v": 3
+},
+"Teferi, Time Raveler": {
+"cost": "{1}{W}{U}",
+"group": "Planeswalkers",
+"id": "662fe50f-d75c-422c-8c6c-1f9b5c4ba21f",
+"img": "https://cards.scryfall.io/normal/front/6/6/662fe50f-d75c-422c-8c6c-1f9b5c4ba21f.jpg?1783913271",
+"mv": 3.0,
+"name": "Teferi, Time Raveler",
+"type": "Legendary Planeswalker — Teferi",
+"v": 3
+},
+"Territorial Kavu": {
+"cost": "{R}{G}",
+"group": "Creatures",
+"id": "2605df98-0b02-4aab-bc36-01e93c693743",
+"img": "https://cards.scryfall.io/normal/front/2/6/2605df98-0b02-4aab-bc36-01e93c693743.jpg?1783926808",
+"mv": 2.0,
+"name": "Territorial Kavu",
+"type": "Creature — Kavu",
+"v": 3
+},
+"Test of Courage": {
+"cost": "{G}",
+"group": "Instants",
+"id": "291b9b6b-54bf-4e71-98f1-cb9301ea0727",
+"img": "https://cards.scryfall.io/normal/front/2/9/291b9b6b-54bf-4e71-98f1-cb9301ea0727.jpg?1792668501",
+"mv": 1.0,
+"name": "Test of Courage",
+"type": "Instant",
+"v": 3
+},
+"Thorn of the Black Rose": {
+"cost": "{3}{B}",
+"group": "Creatures",
+"id": "b4b266e2-1cad-40df-bc0e-3e1464b299b3",
+"img": "https://cards.scryfall.io/normal/front/b/4/b4b266e2-1cad-40df-bc0e-3e1464b299b3.jpg?1783915664",
+"mv": 4.0,
+"name": "Thorn of the Black Rose",
+"type": "Creature — Human Assassin",
+"v": 3
+},
+"Thoughtcast": {
+"cost": "{4}{U}",
+"group": "Sorceries",
+"id": "3109aefc-7ca5-4329-ba70-75a4e8466a46",
+"img": "https://cards.scryfall.io/normal/front/3/1/3109aefc-7ca5-4329-ba70-75a4e8466a46.jpg?1783908749",
+"mv": 5.0,
+"name": "Thoughtcast",
+"type": "Sorcery",
+"v": 3
+},
+"Thoughtseize": {
+"cost": "{B}",
+"group": "Sorceries",
+"id": "b281a308-ab6b-47b6-bec7-632c9aaecede",
+"img": "https://cards.scryfall.io/normal/front/b/2/b281a308-ab6b-47b6-bec7-632c9aaecede.jpg?1783930173",
+"mv": 1.0,
+"name": "Thoughtseize",
+"type": "Sorcery",
+"v": 3
+},
+"Thraben Charm": {
+"cost": "{1}{W}",
+"group": "Instants",
+"id": "dd28a646-f38f-4cdf-948c-969cd979e5e6",
+"img": "https://cards.scryfall.io/normal/front/d/d/dd28a646-f38f-4cdf-948c-969cd979e5e6.jpg?1783911295",
+"mv": 2.0,
+"name": "Thraben Charm",
+"type": "Instant",
+"v": 3
+},
+"Thraben Inspector": {
+"cost": "{W}",
+"group": "Creatures",
+"id": "08a5007f-06a0-40fa-a252-c38baa6b5c6f",
+"img": "https://cards.scryfall.io/normal/front/0/8/08a5007f-06a0-40fa-a252-c38baa6b5c6f.jpg?1783908171",
+"mv": 1.0,
+"name": "Thraben Inspector",
+"type": "Creature — Human Soldier",
+"v": 3
+},
+"Thundering Falls": {
+"cost": "",
+"group": "Lands",
+"id": "17260fff-b239-4af4-9306-3236ae3fa5a5",
+"img": "https://cards.scryfall.io/normal/front/1/7/17260fff-b239-4af4-9306-3236ae3fa5a5.jpg?1783912822",
+"mv": 0,
+"name": "Thundering Falls",
+"type": "Land — Island Mountain",
+"v": 3
+},
+"Tin Street Dodger": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "82be3087-0dcb-4236-90a6-b6d4ab4c0bc4",
+"img": "https://cards.scryfall.io/normal/front/8/2/82be3087-0dcb-4236-90a6-b6d4ab4c0bc4.jpg?1783913308",
+"mv": 1.0,
+"name": "Tin Street Dodger",
+"type": "Creature — Goblin Rogue",
+"v": 3
+},
+"Tithing Blade": {
+"cost": "{1}{B}",
+"group": "Artifacts",
+"id": "dbaa9a2d-e9fd-4746-a26c-f99ae731f024",
+"img": "https://cards.scryfall.io/normal/front/d/b/dbaa9a2d-e9fd-4746-a26c-f99ae731f024.jpg?1783913774",
+"mv": 2.0,
+"name": "Tithing Blade // Consuming Sepulcher",
+"type": "Artifact // Artifact",
+"v": 3
+},
+"Toxin Analysis": {
+"cost": "{B}",
+"group": "Instants",
+"id": "0eda1aff-c1f4-4171-a800-605396cc8168",
+"img": "https://cards.scryfall.io/normal/front/0/e/0eda1aff-c1f4-4171-a800-605396cc8168.jpg?1783912889",
+"mv": 1.0,
+"name": "Toxin Analysis",
+"type": "Instant",
+"v": 3
+},
+"Troublemaker Ouphe": {
+"cost": "{1}{G}",
+"group": "Creatures",
+"id": "7f7b2fc0-d3f6-4c4d-a163-986a372e5b12",
+"img": "https://cards.scryfall.io/normal/front/7/f/7f7b2fc0-d3f6-4c4d-a163-986a372e5b12.jpg?1783915075",
+"mv": 2.0,
+"name": "Troublemaker Ouphe",
+"type": "Creature — Ouphe",
+"v": 3
+},
+"Twinned Vision": {
+"cost": "{1}{U/R}",
+"group": "Instants",
+"id": "55f85984-0137-4899-8993-bbc8c4794d33",
+"img": "https://cards.scryfall.io/normal/front/5/5/55f85984-0137-4899-8993-bbc8c4794d33.jpg?1789556940",
+"mv": 2.0,
+"name": "Twinned Vision",
+"type": "Instant",
+"v": 3
+},
+"Underworld Rage-Hound": {
+"cost": "{1}{R}",
+"group": "Creatures",
+"id": "a04eef82-fd53-41f4-9c7e-28b9ac039032",
+"img": "https://cards.scryfall.io/normal/front/a/0/a04eef82-fd53-41f4-9c7e-28b9ac039032.jpg?1783931544",
+"mv": 2.0,
+"name": "Underworld Rage-Hound",
+"type": "Creature — Elemental Dog",
+"v": 3
+},
+"Unexpected Fangs": {
+"cost": "{1}{B}",
+"group": "Instants",
+"id": "aa6494ad-a35e-4b09-8623-7740f3c20b0b",
+"img": "https://cards.scryfall.io/normal/front/a/a/aa6494ad-a35e-4b09-8623-7740f3c20b0b.jpg?1783931057",
+"mv": 2.0,
+"name": "Unexpected Fangs",
+"type": "Instant",
+"v": 3
+},
+"Untimely Malfunction": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "857bfb0e-17dc-4dda-bc37-3df927a9eae6",
+"img": "https://cards.scryfall.io/normal/front/8/5/857bfb0e-17dc-4dda-bc37-3df927a9eae6.jpg?1783909463",
+"mv": 2.0,
+"name": "Untimely Malfunction",
+"type": "Instant",
+"v": 3
+},
+"Ureni, the Song Unending": {
+"cost": "{5}{G}{U}{R}",
+"group": "Creatures",
+"id": "227802c0-4ff6-43a8-a850-ed0f546dc5ac",
+"img": "https://cards.scryfall.io/normal/front/2/2/227802c0-4ff6-43a8-a850-ed0f546dc5ac.jpg?1783907290",
+"mv": 8.0,
+"name": "Ureni, the Song Unending",
+"type": "Legendary Creature — Spirit Dragon",
+"v": 3
+},
+"Utrom Monitor": {
+"cost": "{4}{U}",
+"group": "Creatures",
+"id": "8ce6647c-343a-45e8-9b6e-0292ae01ec81",
+"img": "https://cards.scryfall.io/normal/front/8/c/8ce6647c-343a-45e8-9b6e-0292ae01ec81.jpg?1783904138",
+"mv": 5.0,
+"name": "Utrom Monitor",
+"type": "Artifact Creature — Utrom Scientist",
+"v": 3
+},
+"Valakut Awakening": {
+"cost": "{2}{R}",
+"group": "Instants",
+"id": "228e551e-023a-4c9a-8f32-58dae6ffdf7f",
+"img": "https://cards.scryfall.io/normal/front/2/2/228e551e-023a-4c9a-8f32-58dae6ffdf7f.jpg?1783929350",
+"mv": 3.0,
+"name": "Valakut Awakening // Valakut Stoneforge",
+"type": "Instant // Land",
+"v": 3
+},
+"Vandalblast": {
+"cost": "{R}",
+"group": "Sorceries",
+"id": "71067239-d46f-4201-a91c-6aa4c41fa8b1",
+"img": "https://cards.scryfall.io/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?1783903232",
+"mv": 1.0,
+"name": "Vandalblast",
+"type": "Sorcery",
+"v": 3
+},
+"Vault of Whispers": {
+"cost": "",
+"group": "Lands",
+"id": "62d35729-de2c-44d8-b274-3eb2394563f3",
+"img": "https://cards.scryfall.io/normal/front/6/2/62d35729-de2c-44d8-b274-3eb2394563f3.jpg?1783908597",
+"mv": 0,
+"name": "Vault of Whispers",
+"type": "Artifact Land",
+"v": 3
+},
+"Veil of Summer": {
+"cost": "{G}",
+"group": "Instants",
+"id": "aa686c34-1c11-469f-93c2-f9891aea521f",
+"img": "https://cards.scryfall.io/normal/front/a/a/aa686c34-1c11-469f-93c2-f9891aea521f.jpg?1783932955",
+"mv": 1.0,
+"name": "Veil of Summer",
+"type": "Instant",
+"v": 3
+},
+"Vision of Love": {
+"cost": "{1}{R}",
+"group": "Instants",
+"id": "5604cee1-a2ea-48ed-88f4-6878bd053fc8",
+"img": "https://cards.scryfall.io/normal/front/5/6/5604cee1-a2ea-48ed-88f4-6878bd053fc8.jpg?1783902922",
+"mv": 2.0,
+"name": "Vision of Love",
+"type": "Instant",
+"v": 3
+},
+"Voice of Victory": {
+"cost": "{1}{W}",
+"group": "Creatures",
+"id": "ec3de5f4-bb55-4ab9-995f-f3e0dc22c1bb",
+"img": "https://cards.scryfall.io/normal/front/e/c/ec3de5f4-bb55-4ab9-995f-f3e0dc22c1bb.jpg?1783907401",
+"mv": 2.0,
+"name": "Voice of Victory",
+"type": "Creature — Human Bard",
+"v": 3
+},
+"Volatile Fjord": {
+"cost": "",
+"group": "Lands",
+"id": "f2392fbb-d9c4-4688-b99c-4e7614c60c12",
+"img": "https://cards.scryfall.io/normal/front/f/2/f2392fbb-d9c4-4688-b99c-4e7614c60c12.jpg?1783928170",
+"mv": 0,
+"name": "Volatile Fjord",
+"type": "Snow Land — Island Mountain",
+"v": 3
+},
+"Voldaren Epicure": {
+"cost": "{R}",
+"group": "Creatures",
+"id": "e8fe855c-fe94-4de7-a033-9892a9d6ee0e",
+"img": "https://cards.scryfall.io/normal/front/e/8/e8fe855c-fe94-4de7-a033-9892a9d6ee0e.jpg?1783908106",
+"mv": 1.0,
+"name": "Voldaren Epicure",
+"type": "Creature — Vampire",
+"v": 3
+},
+"Wastes": {
+"cost": "",
+"group": "Lands",
+"id": "7019912c-bd9b-4b96-9388-400794909aa1",
+"img": "https://cards.scryfall.io/normal/front/7/0/7019912c-bd9b-4b96-9388-400794909aa1.jpg?1783937889",
+"mv": 0,
+"name": "Wastes",
+"type": "Basic Land",
+"v": 3
+},
+"Wear/Tear": {
+"cost": "{1}{R} // {W}",
+"group": "Instants",
+"id": "e01cc65a-0e38-4f41-b9ed-796ef0355d0b",
+"img": "https://cards.scryfall.io/normal/front/e/0/e01cc65a-0e38-4f41-b9ed-796ef0355d0b.jpg?1783917123",
+"mv": 3.0,
+"name": "Wear // Tear",
+"type": "Instant // Instant",
+"v": 3
+},
+"Weather the Storm": {
+"cost": "{1}{G}",
+"group": "Instants",
+"id": "f6a9fa51-78c3-42e6-8c2e-39658f59ed87",
+"img": "https://cards.scryfall.io/normal/front/f/6/f6a9fa51-78c3-42e6-8c2e-39658f59ed87.jpg?1783933087",
+"mv": 2.0,
+"name": "Weather the Storm",
+"type": "Instant",
+"v": 3
+},
+"White Orchid Phantom": {
+"cost": "{W}{W}",
+"group": "Creatures",
+"id": "e6cebc57-d7b0-4e86-bc9e-ebb1de58f932",
+"img": "https://cards.scryfall.io/normal/front/e/6/e6cebc57-d7b0-4e86-bc9e-ebb1de58f932.jpg?1783903796",
+"mv": 2.0,
+"name": "White Orchid Phantom",
+"type": "Creature — Spirit Knight",
+"v": 3
+},
+"Wish": {
+"cost": "{2}{R}",
+"group": "Sorceries",
+"id": "3ed021d2-e2bc-44b3-8934-4bd02e0a42ec",
+"img": "https://cards.scryfall.io/normal/front/3/e/3ed021d2-e2bc-44b3-8934-4bd02e0a42ec.jpg?1783926471",
+"mv": 3.0,
+"name": "Wish",
+"type": "Sorcery",
+"v": 3
+},
+"Wistfulness": {
+"cost": "{3}{G/U}{G/U}",
+"group": "Creatures",
+"id": "db9aa986-ac2a-44bb-a88b-04c5d0d502b2",
+"img": "https://cards.scryfall.io/normal/front/d/b/db9aa986-ac2a-44bb-a88b-04c5d0d502b2.jpg?1783904399",
+"mv": 5.0,
+"name": "Wistfulness",
+"type": "Creature — Elemental Incarnation",
+"v": 3
+},
+"Wooded Foothills": {
+"cost": "",
+"group": "Lands",
+"id": "4e11ea8a-f895-438d-a3b7-f070238e4161",
+"img": "https://cards.scryfall.io/normal/front/4/e/4e11ea8a-f895-438d-a3b7-f070238e4161.jpg?1783911232",
+"mv": 0,
+"name": "Wooded Foothills",
+"type": "Land",
+"v": 3
+},
+"Wrath of the Skies": {
+"cost": "{X}{W}{W}",
+"group": "Sorceries",
+"id": "4ef1882e-b422-4f30-8a6c-bd71c2601660",
+"img": "https://cards.scryfall.io/normal/front/4/e/4ef1882e-b422-4f30-8a6c-bd71c2601660.jpg?1783911294",
+"mv": 2.0,
+"name": "Wrath of the Skies",
+"type": "Sorcery",
+"v": 3
+},
+"Wrenn's Resolve": {
+"cost": "{1}{R}",
+"group": "Sorceries",
+"id": "9a47999c-12d5-4e1a-a9c1-40a1757007f1",
+"img": "https://cards.scryfall.io/normal/front/9/a/9a47999c-12d5-4e1a-a9c1-40a1757007f1.jpg?1783916978",
+"mv": 2.0,
+"name": "Wrenn's Resolve",
+"type": "Sorcery",
+"v": 3
+},
+"Xenagos, God of Revels": {
+"cost": "{3}{R}{G}",
+"group": "Creatures",
+"id": "6f1bc3bb-46da-492a-850c-f1f588ad8d18",
+"img": "https://cards.scryfall.io/normal/front/6/f/6f1bc3bb-46da-492a-850c-f1f588ad8d18.jpg?1783913842",
+"mv": 5.0,
+"name": "Xenagos, God of Revels",
+"type": "Legendary Enchantment Creature — God",
+"v": 3
+}
+}

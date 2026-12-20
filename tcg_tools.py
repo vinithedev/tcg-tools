@@ -327,7 +327,8 @@ PERIOD_OPTIONS = [30, 60, 90]  # days; keep in step with the period buttons on t
 MAX_PERIOD_DAYS = max(PERIOD_OPTIONS)  # older data is deleted before each download
 
 # Columns of a stored match row (compact lists keep the files small).
-M_ID, M_ROUND, M_PLAYER, M_OPPONENT, M_RESULT, M_RECORD, M_BYE, M_DECK, M_DECK_ID, M_OPP_DECK = range(10)
+M_ID, M_ROUND, M_PLAYER, M_OPPONENT, M_RESULT, M_RECORD, M_BYE, M_DECK, M_DECK_ID, M_OPP_DECK, M_GAMES = range(11)
+GAME_CODES = {"win": "W", "loss": "L"}  # anything else (a draw) is "D"
 RESULT_CODES = {"win": 1, "loss": 0}  # anything else (a draw) is 2
 
 
@@ -436,6 +437,8 @@ class MetagameCache:
                 m["id"], m.get("round", 0), m.get("player", ""), m.get("opponent") or "",
                 RESULT_CODES.get(m.get("result"), 2), m.get("record") or "0-0-0", 1 if m.get("isbye") else 0,
                 m.get("player_deck_name") or "", m.get("player_deck_id"), m.get("opponent_deck_name") or "",
+                # Each game's result in order, for the player: "LWL" lost game 1, won game 2, lost game 3.
+                "".join(GAME_CODES.get(g.get("result"), "D") for g in m.get("games") or []),
             ]
             for m in matches
         ]
@@ -458,6 +461,14 @@ class MetagameCache:
             k: v for k, v in self.data["decklists"].items() if v.get("event_id") not in old_ids
         }
         return len(old_days)
+
+    def events_without_game_order(self) -> list[dict]:
+        """Events saved before the order of the games was kept, as /events would give them."""
+        return [
+            {"id": int(k), **e}
+            for k, e in sorted(self.data["events"].items(), key=lambda item: item[1]["date"], reverse=True)
+            if any(len(m) <= M_GAMES for m in self.data["matches"].get(k, []))
+        ]
 
     def events_on(self, day: str) -> list[str]:
         return [k for k, e in self.data["events"].items() if e["date"] == day]
@@ -512,7 +523,8 @@ def build_metagame(cache: MetagameCache, start: date, end: date) -> dict:
     archetypes: names (Videre's deck_name field)
     decks:      [event, archetype, player, wins, losses, made Top 8, deck id]
     matches:    [event, round, archetype A, archetype B, result for A (1 win, 0 loss, 2 draw),
-                 games won by A, games won by B]; -1 = unknown deck
+                 games won by A, games won by B, each game for A in order ("WLW"; null if not saved)];
+                -1 = unknown deck
     """
     first, last = start.isoformat(), end.isoformat()
     events = sorted(
@@ -557,7 +569,8 @@ def build_metagame(cache: MetagameCache, start: date, end: date) -> dict:
                 continue
             seen.add(m[M_ID])
             won, lost = _score(m[M_RECORD])
-            match_list.append([ei, m[M_ROUND], archetype(m[M_DECK]), archetype(m[M_OPP_DECK]), m[M_RESULT], won, lost])
+            games = m[M_GAMES] if len(m) > M_GAMES else None
+            match_list.append([ei, m[M_ROUND], archetype(m[M_DECK]), archetype(m[M_OPP_DECK]), m[M_RESULT], won, lost, games])
 
     decks = [
         [ei, r["a"], player, r["wins"], r["losses"], 1 if r["top8"] else 0, r["deck_id"]]
@@ -679,6 +692,23 @@ class MetagameDownload:
             else:
                 self._log(f"{day}: no new data.")
 
+        # 1b. Challenges saved before the order of the games was kept: download their matches again.
+        with metagame_lock:
+            backfill = cache.events_without_game_order()
+        if backfill and not self._stop.is_set():
+            self._update(step=f"Adding the order of the games to {len(backfill)} saved Challenge(s)…",
+                         done=0, total=len(backfill))
+            done = 0
+            for event in backfill:
+                if self._stop.is_set():
+                    break
+                self._update(step=f"Adding the order of the games: {event['date']} {event.get('name', 'event')} "
+                                  f"({done + 1}/{len(backfill)})")
+                self._fetch_event(cache, event)
+                done += 1
+                self._update(done=done)
+            self._log(f"Added the order of the games to {done} saved Challenge(s).", "ok")
+
         # 2. Days not downloaded yet: newer ones first in order, then older ones backwards.
         if missing and not self._stop.is_set():
             newer = [d for d in missing if recheck and d > recheck]
@@ -772,6 +802,209 @@ def fetch_decklist(fmt: str, event_id: int, deck_id: int | None, player: str) ->
 
 
 metagame_download = MetagameDownload()
+
+
+# ---- Card types (Scryfall), to group decklists like MTGGoldfish ---------------------
+
+SCRYFALL_COLLECTION = "https://api.scryfall.com/cards/collection"
+SCRYFALL_BATCH = 75  # Scryfall's maximum per request
+SCRYFALL_DELAY = 0.1  # Scryfall asks for 50-100 ms between requests
+CARDS_PATH = Path(__file__).resolve().parent / "data" / "cards.json"
+CARD_GROUPS = [  # a card goes in the first group its type matches: a land creature counts as a land
+    ("Lands", "Land"), ("Creatures", "Creature"), ("Planeswalkers", "Planeswalker"), ("Battles", "Battle"),
+    ("Sorceries", "Sorcery"), ("Instants", "Instant"), ("Artifacts", "Artifact"), ("Enchantments", "Enchantment"),
+]
+# Basic lands always show the same printing: the full-art basics of Theros Beyond Death
+# (Wastes, not in that set, from Oath of the Gatewatch), and the snow basics of Modern
+# Horizons (Snow-Covered Wastes from Modern Horizons 3).
+BASIC_PRINTS = {
+    "Plains": ("thb", "250"), "Island": ("thb", "251"), "Swamp": ("thb", "252"),
+    "Mountain": ("thb", "253"), "Forest": ("thb", "254"), "Wastes": ("ogw", "183"),
+    "Snow-Covered Plains": ("mh1", "250"), "Snow-Covered Island": ("mh1", "251"),
+    "Snow-Covered Swamp": ("mh1", "252"), "Snow-Covered Mountain": ("mh1", "253"),
+    "Snow-Covered Forest": ("mh1", "254"), "Snow-Covered Wastes": ("mh3", "309"),
+}
+CARD_INFO_VERSION = 3  # entries saved by an older version are looked up again
+cards_lock = threading.Lock()
+cards_cache: dict[str, dict] | None = None
+
+
+def card_group(type_line: str) -> str:
+    front = type_line.split(" // ")[0]  # double-faced and adventure cards: the front face
+    return next((group for group, word in CARD_GROUPS if word in front), "Other")
+
+
+def _card_entry(card: dict) -> dict:
+    face = (card.get("card_faces") or [{}])[0]
+    type_line = card.get("type_line") or face.get("type_line") or ""
+    # Split cards show both costs ("{1}{R} // {1}{U}"); adventure and double-faced cards the front one.
+    mana_cost = card.get("mana_cost") if card.get("layout") == "split" else None
+    if mana_cost is None:
+        mana_cost = face.get("mana_cost") if card.get("card_faces") else card.get("mana_cost")
+    mana_cost = mana_cost or ""
+    image = _card_picture(card)
+    return {"type": type_line, "group": card_group(type_line), "cost": mana_cost, "mv": card.get("cmc") or 0,
+            "id": card.get("id", ""), "img": image, "name": card.get("name", ""), "v": CARD_INFO_VERSION}
+
+
+def _card_picture(card: dict) -> str:
+    face = (card.get("card_faces") or [{}])[0]
+    return (card.get("image_uris") or face.get("image_uris") or {}).get("normal", "")  # double-faced: the front
+
+
+def _scryfall_session() -> requests.Session:
+    session = requests.Session()
+    session.headers.update({"User-Agent": VIDERE_USER_AGENT, "Accept": "application/json"})
+    return session
+
+
+def _load_cards() -> None:
+    """Read the card cache from disk the first time; call with cards_lock held."""
+    global cards_cache
+    if cards_cache is None:
+        try:
+            cards_cache = json.loads(CARDS_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cards_cache = {}
+
+
+def _save_cards() -> None:
+    """Write the card cache; call with cards_lock held."""
+    CARDS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CARDS_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cards_cache, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, CARDS_PATH)
+
+
+def card_info(names: list[str]) -> dict[str, dict]:
+    """Type, group and mana cost of each card name; looked up on Scryfall once, then cached."""
+    with cards_lock:
+        _load_cards()
+        today = date.today().isoformat()
+        missing = sorted({
+            n for n in names
+            if n and (n not in cards_cache or cards_cache[n].get("not_found", today) < today
+                      or ("not_found" not in cards_cache[n] and cards_cache[n].get("v") != CARD_INFO_VERSION))
+        })
+        session = _scryfall_session()
+        full_art: list[str] = []  # names whose default printing is full art
+        for i in range(0, len(missing), SCRYFALL_BATCH):
+            batch = missing[i:i + SCRYFALL_BATCH]
+            if i:
+                time.sleep(SCRYFALL_DELAY)
+            # Scryfall finds split cards ("Fire // Ice", "Fire/Ice") only by the front name.
+            asked = {n: re.split(r"\s*/+\s*", n)[0] for n in batch}
+            identifiers = [
+                {"set": BASIC_PRINTS[a][0], "collector_number": BASIC_PRINTS[a][1]} if a in BASIC_PRINTS else {"name": a}
+                for a in asked.values()
+            ]
+            resp = session.post(SCRYFALL_COLLECTION, json={"identifiers": identifiers}, timeout=30)
+            resp.raise_for_status()
+            body = resp.json()
+            # Scryfall does not keep the order: match each answer to the requested names,
+            # by full name or by a face name.
+            wanted: dict[str, list[str]] = {}
+            for n, a in asked.items():
+                wanted.setdefault(a.casefold(), []).append(n)
+            for card in body.get("data", []):
+                keys = [card.get("name", "")] + [f.get("name", "") for f in card.get("card_faces") or []]
+                keys += card.get("name", "").split(" // ")
+                for key in keys:
+                    for name in wanted.pop(key.casefold(), []):
+                        cards_cache[name] = _card_entry(card)
+                        if card.get("full_art") and name not in BASIC_PRINTS:
+                            full_art.append(name)
+            # Not found (a brand-new card, say): noted for today, asked again from tomorrow.
+            for names_left in wanted.values():
+                for name in names_left:
+                    cards_cache[name] = {"type": "", "group": "Other", "cost": "", "mv": 0, "not_found": today}
+        if full_art:
+            _use_regular_art(session, full_art)
+        if missing:
+            _save_cards()
+        return {n: cards_cache[n] for n in names if n in cards_cache}
+
+
+SCRYFALL_SEARCH = "https://api.scryfall.com/cards/search"
+REGULAR_ART_BATCH = 15  # card names per search
+
+
+def _use_regular_art(session: requests.Session, names: list[str]) -> None:
+    """For cards whose default printing is full art, show the newest printing that is not.
+
+    Call with cards_lock held. A card printed only in full art keeps its default printing.
+    """
+    by_card: dict[str, list[str]] = {}
+    for n in names:
+        by_card.setdefault(cards_cache[n]["name"], []).append(n)
+    searchable = [n for n in by_card if '"' not in n]
+    for i in range(0, len(searchable), REGULAR_ART_BATCH):
+        batch = searchable[i:i + REGULAR_ART_BATCH]
+        query = "-is:full -is:digital (" + " or ".join(f'!"{n}"' for n in batch) + ")"
+        time.sleep(SCRYFALL_DELAY)
+        resp = session.get(SCRYFALL_SEARCH, timeout=30,
+                           params={"q": query, "unique": "prints", "order": "released", "dir": "desc"})
+        if resp.status_code == 404:  # no regular printing of any of them
+            continue
+        resp.raise_for_status()
+        done = set()
+        for card in resp.json().get("data", []):  # newest first: keep the first printing of each card
+            name = card.get("name", "")
+            if name in by_card and name not in done and _card_picture(card):
+                done.add(name)
+                for n in by_card[name]:
+                    cards_cache[n].update(id=card["id"], img=_card_picture(card))
+
+
+# ---- Card images (Scryfall), shown when pointing at a card name ---------------------
+# Kept in a folder next to the program, out of git. Downloaded only for the decks that
+# are opened, and each image only once.
+
+CARD_IMAGES_DIR = Path(__file__).resolve().parent / "card-images"
+CARD_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+image_locks: dict[str, threading.Lock] = {}
+image_locks_guard = threading.Lock()
+
+
+def card_image(card_id: str, session: requests.Session | None = None) -> Path | None:
+    """The picture of a card (by Scryfall id) on disk, downloaded the first time it is needed."""
+    path = CARD_IMAGES_DIR / f"{card_id}.jpg"
+    if path.exists():
+        return path
+    with cards_lock:
+        _load_cards()
+        url = next((c.get("img") for c in cards_cache.values() if c.get("id") == card_id), None)
+    if not url:
+        return None
+    with image_locks_guard:
+        lock = image_locks.setdefault(card_id, threading.Lock())
+    with lock:  # the same picture asked twice at once is downloaded once
+        if not path.exists():
+            resp = (session or requests).get(url, headers={"User-Agent": VIDERE_USER_AGENT}, timeout=30)
+            resp.raise_for_status()
+            CARD_IMAGES_DIR.mkdir(exist_ok=True)
+            tmp = path.with_suffix(".part")
+            tmp.write_bytes(resp.content)
+            os.replace(tmp, path)
+    return path
+
+
+def prefetch_card_images(card_ids: list[str]) -> None:
+    """Download, in the background, the pictures of a deck's cards that are not on disk yet."""
+    ids = sorted({i for i in card_ids if i and not (CARD_IMAGES_DIR / f"{i}.jpg").exists()})
+    if not ids:
+        return
+
+    def run() -> None:
+        session = requests.Session()  # one connection for the whole deck
+        for card_id in ids:
+            try:
+                card_image(card_id, session)
+            except (requests.RequestException, OSError):
+                pass  # asked again when the card is pointed at
+            time.sleep(SCRYFALL_DELAY)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 # =============================================================================
@@ -1502,12 +1735,35 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
   .up { color: var(--accent); } .down { color: var(--error); } .even { color: var(--muted); }
   .verdict { font-size: 17px; margin: 0 0 18px; }
   h2.sec { font-size: 19px; margin: 26px 0 10px; }
+  details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 26px 0 10px; width: fit-content; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::before { content: "\25B8"; color: var(--muted); font-size: 15px; transition: transform .15s; }
+  details.fold[open] > summary::before { transform: rotate(90deg); }
+  details.fold > summary h2.sec { margin: 0; }
+  details.fold > summary:hover h2.sec { color: var(--accent); }
   .res li { margin: 0 0 6px; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 30px; }
   .cols h3 { font-size: 15px; margin: 0 0 6px; }
   .cols ul { list-style: none; padding: 0; margin: 0; }
   .cols li { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px dotted var(--border); }
   .cols li b { min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  small.muted { color: var(--muted); font-size: 12px; }
+  .deck-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+  .deck { columns: 2 300px; column-gap: 44px; margin-top: 6px; }
+  .deck section { break-inside: avoid; margin: 0 0 16px; }
+  .deck h3 { font-size: 17px; margin: 0 0 10px; break-after: avoid; }
+  .deck h4 { font-size: 15px; margin: 0 0 4px; }
+  .deck h4 span { color: var(--muted); font-weight: 400; }
+  .deck ul { list-style: none; padding: 0; margin: 0; }
+  .deck li { display: grid; grid-template-columns: 1.7em minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 2px 0 2px 6px; max-width: 440px; }
+  .deck li b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .deck .nm { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+  .cardimg { position: fixed; z-index: 50; width: 250px; height: 348px; border-radius: 12px; pointer-events: none;
+             background: var(--card); box-shadow: 0 8px 28px rgba(0, 0, 0, .55); }
+  .deck .cost { white-space: nowrap; line-height: 0; }
+  .ms { width: 16px; height: 16px; margin-left: 2px; vertical-align: middle; }
+  .ms-sep { color: var(--muted); margin: 0 2px 0 4px; font-size: 12px; vertical-align: middle; }
+  .deck .total { font-weight: 600; font-size: 16px; margin: 4px 0 0; break-inside: avoid; }
   .small { font-size: 13px; color: var(--muted); }
   .empty-state { color: var(--muted); }
   footer.panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 36px; font-size: 14px; color: var(--muted); margin-top: 16px; }
@@ -1534,7 +1790,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
       </div>
       <div>
         <span class="lbl">Rounds</span>
-        <div class="seg" id="t8"><button data-v="1">With Top 8</button><button data-v="0">Swiss only</button></div>
+        <div class="seg" id="t8"><button data-v="all">With Top 8</button><button data-v="swiss">Swiss only</button><button data-v="top8">Top 8 only</button></div>
       </div>
       <div>
         <label for="min">Minimum sample</label>
@@ -1572,10 +1828,11 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
       <p>Every Challenge match counts once. Mirrors (the same archetype on both sides) and byes are excluded. Matches against players without a published decklist are excluded too, because there is no way to tell whether they were mirrors: MTGO only publishes the Top 32 decklists.</p>
       <p>Intervals are 95% (Wilson method). Blue: the whole interval is above 50%. Red: the whole interval is below 50%. Gray: it could be 50%.</p>
       <p>Vs. field: the expected match win rate at a Challenge where the opponents are the top 40 decks, each as often as its share of decklists. Each matchup gets 10 extra matches at 50% (a Beta posterior), so matchups with few matches count close to even; the mirror counts as 50%. The interval adds up the variance of every matchup. Method from <a href="https://fmssn.github.io/Pauper-Research/#methods" target="_blank" rel="noopener">Pauper Meta Lab</a>.</p>
+      <p>Game 1 vs. games 2 and 3: game win rate before and after sideboarding, from the order of each match's games. Drawn games are left out. Game 3 is only played when games 1 and 2 split, so it is not a random sample of post-board games. The change has a 95% interval for the difference of two proportions. MTGO does not publish which cards were sideboarded in or out.</p>
     </div>
     <div>
       <h3>Where the data comes from</h3>
-      <p>Round-by-round matches and decklists: the <a href="https://api.videreproject.com" target="_blank" rel="noopener">Videre Project public API</a>, which reads results straight from the MTGO client. Archetype names: Videre's <code>deck_name</code> field. Downloads are kept in the program's <code>data/metagame</code> folder.</p>
+      <p>Round-by-round matches and decklists: the <a href="https://api.videreproject.com" target="_blank" rel="noopener">Videre Project public API</a>, which reads results straight from the MTGO client. Archetype names: Videre's <code>deck_name</code> field. Card types and mana costs: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Downloads are kept in the program's <code>data</code> folder.</p>
     </div>
     <div>
       <h3>Disclaimer</h3>
@@ -1590,8 +1847,8 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const fmtDate = (iso) => { const [y, m, d] = iso.split('-'); return `${MONTHS[+m - 1]} ${+d}, ${y}`; };
+// Dates are always shown as year-month-day: "2025-12-25".
+const fmtDate = (iso) => String(iso).slice(0, 10);
 
 function wilson(w, n) {
   if (!n) return [0, 1];
@@ -1637,7 +1894,10 @@ const readPref = (k, def) => { try { return localStorage.getItem('metagame.' + k
 const savePref = (k, v) => { try { localStorage.setItem('metagame.' + k, v); } catch {} };
 const PERIODS = [...document.querySelectorAll('#per button')].map((b) => +b.dataset.v);
 const savedDays = +readPref('days', 30);
-const S = { format: readPref('format', 'Pauper'), days: PERIODS.includes(savedDays) ? savedDays : 30, top8: readPref('top8', '1') === '1',
+const ROUNDS = ['all', 'swiss', 'top8'];
+const savedRounds = readPref('rounds', readPref('top8', '1') === '1' ? 'all' : 'swiss'); // 'top8' was the older on/off setting
+const S = { format: readPref('format', 'Pauper'), days: PERIODS.includes(savedDays) ? savedDays : 30,
+            rounds: ROUNDS.includes(savedRounds) ? savedRounds : 'all',
             min: +readPref('min', 20), sort: readPref('sort', 'share'), q: '' };
 
 let D = null;      // data of the selected format and period, from /api/metagame/data
@@ -1647,25 +1907,31 @@ const decklists = new Map();
 // ---- totals ------------------------------------------------------------------
 function compute() {
   const nA = D.archetypes.length;
-  const arch = Array.from({ length: nA }, (_, i) => ({ i, name: D.archetypes[i], slug: slug(D.archetypes[i]), decks: 0, w: 0, l: 0, gw: 0, gl: 0, vs: new Map(), mir: 0 }));
-  let total = 0, known = 0, mirrors = 0, unknown = 0;
-  for (const [e, r, a, b, res, ga, gb] of D.matches) {
-    if (!S.top8 && r > D.events[e][4]) continue;
+  const arch = Array.from({ length: nA }, (_, i) => ({ i, name: D.archetypes[i], slug: slug(D.archetypes[i]), decks: 0, w: 0, l: 0, gw: 0, gl: 0, vs: new Map(), mir: 0, ...noGames() }));
+  let total = 0, known = 0, mirrors = 0, unknown = 0, noOrder = 0;
+  for (const [e, r, a, b, res, ga, gb, games] of D.matches) {
+    const playoff = r > D.events[e][4]; // rounds after the Swiss are the Top 8
+    if ((S.rounds === 'swiss' && playoff) || (S.rounds === 'top8' && !playoff)) continue;
     total++;
     if (a < 0 || b < 0) { unknown++; continue; }
     if (a === b) { mirrors++; arch[a].mir++; continue; }
     if (res === 2) continue;
     known++;
     const [wa, wb] = res === 1 ? [1, 0] : [0, 1];
-    for (const [x, y, w, gx, gy] of [[a, b, wa, ga, gb], [b, a, wb, gb, ga]]) {
+    if (games == null) noOrder++;
+    const flipped = games && [...games].map((g) => FLIP[g]).join('');
+    for (const [x, y, w, gx, gy, seq] of [[a, b, wa, ga, gb, games], [b, a, wb, gb, ga, flipped]]) {
       const o = arch[x];
       o.w += w; o.l += 1 - w; o.gw += gx; o.gl += gy;
-      const v = o.vs.get(y) || { w: 0, l: 0 };
+      const v = o.vs.get(y) || { w: 0, l: 0, ...noGames() };
       v.w += w; v.l += 1 - w; o.vs.set(y, v);
+      if (seq) { addGames(o, seq); addGames(v, seq); }
     }
   }
-  for (const d of D.decks) arch[d[1]].decks++;
-  const nDecks = D.decks.length;
+  // Top 8 only: the share of decklists is among the decks that made the Top 8.
+  const decks = S.rounds === 'top8' ? D.decks.filter((d) => d[5]) : D.decks;
+  for (const d of decks) arch[d[1]].decks++;
+  const nDecks = decks.length;
   for (const o of arch) {
     o.n = o.w + o.l; o.wr = o.n ? o.w / o.n : 0;
     [o.lo, o.hi] = wilson(o.w, o.n);
@@ -1674,7 +1940,28 @@ function compute() {
   }
   const field = arch.filter((o) => o.decks > 0).sort((a, b) => b.decks - a.decks).slice(0, FIELD_SIZE);
   for (const o of arch) o.field = o.n ? vsField(o, field) : null;
-  C = { arch, field, total, known, mirrors, unknown, nDecks, nEvents: D.events.length };
+  C = { arch, field, total, known, mirrors, unknown, noOrder, nDecks, nEvents: D.events.length };
+}
+
+// ---- game 1 vs. games 2 and 3 (after sideboarding) -------------------------------
+// Each match keeps its games in order for player A ("LWL"); drawn games are left out.
+const FLIP = { W: 'L', L: 'W', D: 'D' };
+const noGames = () => ({ g1w: 0, g1n: 0, pbw: 0, pbn: 0 });
+function addGames(t, seq) {
+  if (seq[0] !== 'D') { t.g1n++; if (seq[0] === 'W') t.g1w++; }
+  for (const g of seq.slice(1)) if (g !== 'D') { t.pbn++; if (g === 'W') t.pbw++; }
+}
+// Post-board minus game 1, with a 95% interval for the difference of two proportions.
+function sideboardChange(t) {
+  if (!t.g1n || !t.pbn) return null;
+  const a = t.g1w / t.g1n, b = t.pbw / t.pbn;
+  const se = Math.sqrt((a * (1 - a)) / t.g1n + (b * (1 - b)) / t.pbn);
+  return { g1: a, pb: b, d: b - a, lo: b - a - Z * se, hi: b - a + Z * se };
+}
+// Percentage points with a sign: "+6", "−3", "0".
+const pts = (x) => { const r = Math.round(100 * x); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}`; };
+function gameCell(w, n) {
+  return n ? `${pct(w / n, 0)} <small class="muted">${n}</small>` : '<small class="muted">–</small>';
 }
 
 // ---- side list ---------------------------------------------------------------
@@ -1733,7 +2020,7 @@ function overview() {
   }
   $('#view').innerHTML = `
     <h2 class="lead">${esc(headline)}</h2>
-    <p class="intro">${esc(D.format)} Challenges from ${fmtDate(D.window.from)} to ${fmtDate(D.window.to)}${S.top8 ? ', including the Top 8' : ', Swiss rounds only'}. Match win rate excluding mirrors, for decks with ${S.min}+ matches.</p>
+    <p class="intro">${esc(D.format)} Challenges from ${fmtDate(D.window.from)} to ${fmtDate(D.window.to)}${{ all: ', including the Top 8', swiss: ', Swiss rounds only', top8: ', Top 8 rounds only (shares among the Top 8 decklists)' }[S.rounds]}. Match win rate excluding mirrors, for decks with ${S.min}+ matches.</p>
     <div class="kpi">
       <div><span class="num">${C.nEvents}</span><small>Challenges</small></div>
       <div><span class="num">${C.known.toLocaleString('en-US')}</span><small>matches analyzed</small></div>
@@ -1759,14 +2046,15 @@ function draw(el) {
   if (!svg || !el.length) return;
   const W = svg.clientWidth || 600, H = svg.clientHeight || 420, m = { l: 44, r: 16, t: 12, b: 46 };
   const xs = el.map((o) => o.share).filter((v) => v > 0);
-  const x0 = Math.log(Math.max(0.003, Math.min(...xs, 0.01) * 0.8)), x1 = Math.log(Math.max(...xs, 0.05) * 1.25);
+  // The axis starts below the smallest share, however small (a long period has rare decks).
+  const x0 = Math.log(Math.min(...xs, 0.01) * 0.8), x1 = Math.log(Math.max(...xs, 0.05) * 1.25);
   const ys = el.flatMap((o) => [o.lo, o.hi]);
   const y0 = Math.min(0.35, Math.floor(Math.min(...ys, 0.45) * 20) / 20), y1 = Math.max(0.65, Math.ceil(Math.max(...ys, 0.55) * 20) / 20);
   const X = (v) => m.l + ((Math.log(Math.max(v, 1e-4)) - x0) / (x1 - x0)) * (W - m.l - m.r);
   const Y = (v) => m.t + ((y1 - v) / (y1 - y0)) * (H - m.t - m.b);
   let g = '';
   for (let y = y0; y <= y1 + 1e-9; y += 0.05) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--border)" ${Math.abs(y - 0.5) < 1e-9 ? 'stroke-width="2"' : ''}/><text x="${m.l - 6}" y="${Y(y) + 4}" text-anchor="end">${Math.round(y * 100)}%</text>`;
-  for (const t of [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]) if (Math.log(t) >= x0 && Math.log(t) <= x1) g += `<text x="${X(t)}" y="${H - 26}" text-anchor="middle">${String(t * 100)}%</text>`;
+  for (const t of [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]) if (Math.log(t) >= x0 && Math.log(t) <= x1) g += `<text x="${X(t)}" y="${H - 26}" text-anchor="middle">${String(t * 100)}%</text>`;
   g += `<text x="${W - m.r}" y="${H - 4}" text-anchor="end">share of decklists (log scale)</text>`;
   const ord = [...el].sort((a, b) => b.decks - a.decks);
   const nLabels = W < 560 ? 5 : 12;
@@ -1777,16 +2065,22 @@ function draw(el) {
     g += `<line id="wl${dots.length}" x1="${cx}" x2="${cx}" y1="${Y(o.lo)}" y2="${Y(o.hi)}" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${c}"/>`;
     dots.push({ o, x: cx, y: cy, top: Y(o.hi), bottom: Y(o.lo), k: dots.length });
   }
+  // Labels go right of the dot, else left, a line up or down if needed; one that would
+  // overlap another label is left out (pointing at the dot still shows the name).
   for (const o of ord) {
     if (!labeled.has(o.i)) continue;
     const cx = X(o.share), cy = Y(o.wr), w = o.name.length * 6.6 + 4;
-    let lx = cx + 8, anchor = 'start';
-    if (lx + w > W - m.r) { lx = cx - 8; anchor = 'end'; }
-    const bx = anchor === 'start' ? lx : lx - w;
-    let ly = cy + 4;
-    for (let k = 0; k < 6 && boxes.some((b) => bx < b[0] + b[2] && bx + w > b[0] && Math.abs(ly - b[1]) < 14); k++) ly += k % 2 ? -14 * (k + 1) : 14 * (k + 1);
-    boxes.push([bx, ly, w]);
-    g += `<a href="#d-${o.slug}"><text class="lab" x="${lx}" y="${ly}" text-anchor="${anchor}">${esc(o.name)}</text></a>`;
+    const free = (bx, ly) => bx >= m.l && bx + w <= W - m.r && ly - 10 >= m.t && ly <= H - m.b
+      && !boxes.some((b) => bx < b[0] + b[2] && bx + w > b[0] && Math.abs(ly - b[1]) < 16);
+    let spot = null;
+    for (const dy of [4, -10, 18, -24, 32]) {
+      for (const [lx, anchor, bx] of [[cx + 8, 'start', cx + 8], [cx - 8, 'end', cx - 8 - w]]) {
+        if (!spot && free(bx, cy + dy)) spot = { lx, ly: cy + dy, anchor, bx };
+      }
+    }
+    if (!spot) continue;
+    boxes.push([spot.bx, spot.ly, w]);
+    g += `<a href="#d-${o.slug}"><text class="lab" x="${spot.lx}" y="${spot.ly}" text-anchor="${spot.anchor}">${esc(o.name)}</text></a>`;
   }
   g += '<circle id="hl" r="8" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/>';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1851,7 +2145,7 @@ const resizeObserver = new ResizeObserver(() => points.length && $('#sc') && dra
 function deckPage(s) {
   const o = C.arch.find((a) => a.slug === s);
   if (!o) { $('#view').innerHTML = '<p>This deck has no data in the selected format and period. <a href="#">Back to the overview</a>.</p>'; return; }
-  const vs = [...o.vs.entries()].map(([j, v]) => { const n = v.w + v.l, [lo, hi] = wilson(v.w, n); return { name: C.arch[j].name, slug: C.arch[j].slug, w: v.w, l: v.l, n, wr: v.w / n, lo, hi }; }).sort((a, b) => b.n - a.n || b.wr - a.wr);
+  const vs = [...o.vs.entries()].map(([j, v]) => { const n = v.w + v.l, [lo, hi] = wilson(v.w, n); return { ...v, name: C.arch[j].name, slug: C.arch[j].slug, n, wr: v.w / n, lo, hi }; }).sort((a, b) => b.n - a.n || b.wr - a.wr);
   const ahead = vs.filter((v) => v.lo > 0.5), behind = vs.filter((v) => v.hi < 0.5);
   const worst = vs.filter((v) => v.n >= 8).sort((a, b) => a.wr - b.wr)[0];
   const lowSample = o.n < S.min;
@@ -1874,6 +2168,22 @@ function deckPage(s) {
       <p class="small">Matchups with few matches count close to even: each gets 10 extra matches at 50%.</p>
     </div>`;
   }
+  const sb = sideboardChange(o);
+  let sbHtml = '';
+  if (o.g1n) {
+    const [g1lo, g1hi] = wilson(o.g1w, o.g1n), [pblo, pbhi] = wilson(o.pbw, o.pbn);
+    const head = !sb ? 'No games after sideboarding in this period.'
+      : sb.lo > 0 ? 'Better after sideboarding.' : sb.hi < 0 ? 'Worse after sideboarding.' : 'No clear change after sideboarding.';
+    sbHtml = `<div class="field">
+      <p><b class="${sb ? cls(0.5 + sb.lo, 0.5 + sb.hi) : 'even'}">${head}</b>
+        Game 1: <b>${pct(o.g1w / o.g1n, 0)}</b> (${range(g1lo, g1hi)}, ${o.g1n} games).
+        ${o.pbn ? `Games 2 and 3: <b>${pct(o.pbw / o.pbn, 0)}</b> (${range(pblo, pbhi)}, ${o.pbn} games).` : ''}
+        ${sb ? `Change: <b>${pts(sb.d)} points</b>, 95% interval ${pts(sb.lo)} to ${pts(sb.hi)}.` : ''}</p>
+      <p class="small">Non-mirror games against known decks, draws left out. Game 3 is only played when games 1 and 2 split.${C.noOrder ? ` ${C.noOrder} match${C.noOrder === 1 ? '' : 'es'} in this period ${C.noOrder === 1 ? 'was' : 'were'} saved before the order of the games was kept and ${C.noOrder === 1 ? 'is' : 'are'} not counted here: "Check for new data" adds ${C.noOrder === 1 ? 'it' : 'them'}.` : ''}</p>
+    </div>`;
+  } else if (o.n && C.noOrder) {
+    sbHtml = `<p class="small">Game 1 vs. games 2 and 3: the matches of this period were saved before the order of the games was kept. "Check for new data" adds it.</p>`;
+  }
   const mine = D.decks.filter((d) => d[1] === o.i);
   const finishes = [...mine].sort((a, b) => b[5] - a[5] || (b[3] - b[4]) - (a[3] - a[4]) || b[0] - a[0]).slice(0, 8);
   // Sample decklist: the best run in the period (most recent on a tie).
@@ -1888,29 +2198,114 @@ function deckPage(s) {
       <div><span class="num">${o.gw + o.gl ? pct(o.gwr) : '–'}</span><small>game win rate</small></div>
     </div>
     ${fieldHtml}
+    ${sbHtml}
     <p class="verdict">${esc(verdictText)}</p>
-    <h2 class="sec">Matchups</h2>
-    <div class="scroll"><table><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th>95% interval</th></tr></thead>
-    <tbody>${vs.map((v) => `<tr><td><a href="#d-${v.slug}">${esc(v.name)}</a></td><td class="n">${v.n}</td><td class="n">${v.w}-${v.l}</td><td class="n ${cls(v.lo, v.hi)}">${pct(v.wr, 0)}</td><td>${ciBar(v)}</td></tr>`).join('') || '<tr><td colspan="5">No matchups in this period.</td></tr>'}</tbody></table></div>
-    <p class="small">Mirrors in this period: ${o.mir}. Matchups with few matches have wide intervals: a 3-0 does not mean much.</p>
-    <h2 class="sec">Best finishes</h2>
-    <ul class="res">${finishes.map((d) => { const e = D.events[d[0]]; return `<li><b>${esc(d[2])}</b>: ${d[3]}-${d[4]}${d[5] ? ', Top 8' : ''} in the Challenge ${e[2]} on ${fmtDate(e[1])}</li>`; }).join('') || '<li>None in this period.</li>'}</ul>
-    <div id="decklist"></div>`;
+    ${fold('matchups', 'Matchups', `<div class="scroll"><table><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th>95% interval</th><th class="n" title="Game win rate in game 1, and how many games">Game 1</th><th class="n" title="Game win rate in games 2 and 3, after sideboarding, and how many games">Games 2–3</th></tr></thead>
+    <tbody>${vs.map((v) => `<tr><td><a href="#d-${v.slug}">${esc(v.name)}</a></td><td class="n">${v.n}</td><td class="n">${v.w}-${v.l}</td><td class="n ${cls(v.lo, v.hi)}">${pct(v.wr, 0)}</td><td>${ciBar(v)}</td><td class="n">${gameCell(v.g1w, v.g1n)}</td><td class="n">${gameCell(v.pbw, v.pbn)}</td></tr>`).join('') || '<tr><td colspan="7">No matchups in this period.</td></tr>'}</tbody></table></div>
+    <p class="small">Mirrors in this period: ${o.mir}. Matchups with few matches have wide intervals: a 3-0 does not mean much.</p>`)}
+    ${fold('finishes', 'Best finishes', `<ul class="res">${finishes.map((d) => { const e = D.events[d[0]]; return `<li><b>${esc(d[2])}</b>: ${d[3]}-${d[4]}${d[5] ? ', Top 8' : ''} in the Challenge ${e[2]} on ${fmtDate(e[1])}</li>`; }).join('') || '<li>None in this period.</li>'}</ul>`)}
+    ${best ? fold('decklist', 'Sample decklist', '<div id="decklist"></div>') : ''}`;
   if (best) showDecklist(o, best);
+}
+
+// A section of the deck page the user can collapse; open or closed is remembered for every deck.
+function fold(key, title, body) {
+  const open = readPref('open.' + key, '1') === '1';
+  return `<details class="fold" data-fold="${key}"${open ? ' open' : ''}><summary><h2 class="sec">${title}</h2></summary>${body}</details>`;
+}
+document.addEventListener('toggle', (ev) => {
+  const f = ev.target.closest?.('details[data-fold]');
+  if (f === ev.target) savePref('open.' + f.dataset.fold, f.open ? '1' : '0');
+}, true); // "toggle" does not bubble: listen while it goes down
+
+// ---- decklist, grouped by card type like MTGGoldfish ---------------------------------
+const GROUP_ORDER = ['Creatures', 'Planeswalkers', 'Battles', 'Sorceries', 'Instants', 'Artifacts', 'Enchantments', 'Lands', 'Other'];
+const count = (arr) => arr.reduce((s, c) => s + c[0], 0);
+
+// Mana symbols from Scryfall's icons: {W/U} is WU.svg, {2/W} 2W.svg, {G/P} GP.svg.
+function manaHtml(cost) {
+  if (!cost) return '';
+  return cost.split(' // ').map((part) => (part.match(/\{[^}]+\}/g) || []).map((s) =>
+    `<img class="ms" src="https://svgs.scryfall.io/card-symbols/${encodeURIComponent(s.slice(1, -1).replace(/\//g, ''))}.svg" alt="${esc(s)}" title="${esc(s)}">`
+  ).join('')).join('<span class="ms-sep">//</span>');
+}
+
+function groupedDeck(L) {
+  const info = (n) => L.cards[n] || { group: 'Other', cost: '', mv: 0 };
+  // The same card can come in more than one line: add them up. Then by mana value and name.
+  const merge = (arr) => {
+    const m = new Map();
+    for (const [q, n] of arr) m.set(n, (m.get(n) || 0) + q);
+    return [...m].map(([n, q]) => [q, n]).sort((a, b) => info(a[1]).mv - info(b[1]).mv || a[1].localeCompare(b[1]));
+  };
+  const rows = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span class="nm"${info(n).id ? ` data-img="/card-image/${info(n).id}.jpg"` : ''}>${esc(n)}</span><span class="cost">${manaHtml(info(n).cost)}</span></li>`).join('')}</ul>`;
+  const main = merge(L.main), side = merge(L.side);
+  const groups = GROUP_ORDER.map((g) => [g, main.filter((c) => info(c[1]).group === g)]).filter(([, cs]) => cs.length);
+  return `<div class="deck">
+    <h3>Maindeck (${count(main)})</h3>
+    ${groups.map(([g, cs]) => `<section><h4>${g} <span>(${count(cs)})</span></h4>${rows(cs)}</section>`).join('')}
+    ${side.length ? `<section><h3>Sideboard (${count(side)})</h3>${rows(side)}</section>` : ''}
+    <p class="total">${count(main) + count(side)} Cards Total</p>
+  </div>`;
+}
+
+// Pointing at a card name shows its picture beside the pointer, like MTGGoldfish.
+const CARD_W = 250, CARD_H = 348;
+function cardTip() {
+  let img = $('#cardimg');
+  if (!img) {
+    img = document.createElement('img');
+    img.id = 'cardimg';
+    img.className = 'cardimg hidden';
+    img.alt = '';
+    img.addEventListener('error', () => img.classList.add('hidden'));
+    document.body.append(img);
+  }
+  return img;
+}
+function placeCardTip(img, ev) {
+  const gap = 18;
+  let x = ev.clientX + gap, y = ev.clientY - CARD_H / 2;
+  if (x + CARD_W > innerWidth - 8) x = ev.clientX - gap - CARD_W; // no room on the right: the left
+  y = Math.max(8, Math.min(y, innerHeight - CARD_H - 8));
+  img.style.left = `${x}px`;
+  img.style.top = `${y}px`;
+}
+document.addEventListener('pointerover', (ev) => {
+  const nm = ev.target.closest?.('.deck .nm[data-img]');
+  const img = cardTip();
+  if (!nm) { img.classList.add('hidden'); return; }
+  if (img.getAttribute('src') !== nm.dataset.img) {
+    img.style.visibility = 'hidden'; // not the previous card while the new one loads
+    img.onload = () => { img.style.visibility = ''; };
+    img.src = nm.dataset.img;
+  }
+  img.classList.remove('hidden');
+  placeCardTip(img, ev);
+});
+document.addEventListener('pointermove', (ev) => {
+  const img = $('#cardimg');
+  if (img && !img.classList.contains('hidden')) placeCardTip(img, ev);
+});
+window.addEventListener('scroll', () => $('#cardimg')?.classList.add('hidden'), { passive: true });
+
+// Without card types (Scryfall unreachable): the main deck and sideboard as they come.
+function plainDeck(L) {
+  const lst = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span>${esc(n)}</span></li>`).join('')}</ul>`;
+  return `<div class="cols"><div><h3>Main (${count(L.main)})</h3>${lst(L.main)}</div><div><h3>Sideboard (${count(L.side)})</h3>${lst(L.side)}</div></div>`;
 }
 
 async function showDecklist(o, d) {
   const e = D.events[d[0]];
   const box = $('#decklist');
-  const header = `<h2 class="sec">Sample decklist</h2>
-    <p class="small">${esc(d[2])}, ${d[3]}-${d[4]} in the Challenge ${e[2]} on ${fmtDate(e[1])} (the archetype's best run in the period).</p>`;
+  const header = `<p class="small">${esc(d[2])}, ${d[3]}-${d[4]} in the Challenge ${e[2]} on ${fmtDate(e[1])} (the archetype's best run in the period).</p>`;
   const key = `${D.format}|${e[0]}|${d[6]}|${d[2]}`;
   if (!decklists.has(key)) {
     box.innerHTML = header + '<p class="small">Loading decklist…</p>';
     try {
       const params = new URLSearchParams({ format: D.format, event_id: e[0], deck_id: d[6] ?? '', player: d[2] });
       const r = await (await fetch('/api/metagame/decklist?' + params)).json();
-      decklists.set(key, r.decklist ? r.decklist : { error: r.error || 'Decklist not found.' });
+      decklists.set(key, r.decklist ? { ...r.decklist, cards: r.cards } : { error: r.error || 'Decklist not found.' });
     } catch (err) {
       decklists.set(key, { error: err.message });
     }
@@ -1919,19 +2314,28 @@ async function showDecklist(o, d) {
   if (!target || location.hash.slice(3) !== o.slug) return; // the user moved on
   const L = decklists.get(key);
   if (L.error) { target.innerHTML = header + `<p class="small">Could not load the decklist: ${esc(L.error)}</p>`; decklists.delete(key); return; }
-  const lst = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span>${esc(n)}</span></li>`).join('')}</ul>`;
-  target.innerHTML = header.replace('</p>', ' <button class="secondary" id="cp">Copy decklist</button></p>')
-    + `<div class="cols"><div><h3>Main (${L.main.reduce((s, c) => s + c[0], 0)})</h3>${lst(L.main)}</div><div><h3>Sideboard (${L.side.reduce((s, c) => s + c[0], 0)})</h3>${lst(L.side)}</div></div>`;
+  target.innerHTML = header + '<div class="deck-actions"><button class="secondary" id="cp">Copy decklist</button><button class="secondary" id="savetxt">Download .txt</button></div>'
+    + (L.cards ? groupedDeck(L) : plainDeck(L));
+  // MTGO's text format: the main deck, a blank line, then the sideboard.
+  const txt = L.main.map(([q, n]) => `${q} ${n}`).join('\n') + '\n\n' + L.side.map(([q, n]) => `${q} ${n}`).join('\n');
   $('#cp').addEventListener('click', async (ev) => {
-    const txt = L.main.map(([q, n]) => `${q} ${n}`).join('\n') + '\n\n' + L.side.map(([q, n]) => `${q} ${n}`).join('\n');
     try { await navigator.clipboard.writeText(txt); ev.target.textContent = 'Copied'; } catch { ev.target.textContent = 'Could not copy'; }
+  });
+  $('#savetxt').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt.replace(/\n/g, '\r\n') + '\r\n'], { type: 'text/plain' }));
+    a.download = `${o.name} - ${d[2]}.txt`.replace(/[\\/:*?"<>|]+/g, '_');
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 }
 
 // ---- rendering -----------------------------------------------------------------
 function render() {
   document.querySelectorAll('#per button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === S.days));
-  document.querySelectorAll('#t8 button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === S.top8));
+  document.querySelectorAll('#t8 button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.rounds));
   $('#min').value = String(S.min);
   points = [];
   if (!D) { sideList(); return; }
@@ -2052,7 +2456,7 @@ $('#check').addEventListener('click', () => startDownload(true));
 $('#stop').addEventListener('click', () => { fetch('/api/metagame/stop', { method: 'POST' }); $('#ptext').textContent = 'Stopping after the current event…'; });
 $('#format').addEventListener('change', (e) => { S.format = e.target.value; savePref('format', S.format); D = null; loadData(); });
 $('#per').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.days = +v; savePref('days', v); render(); loadData(); } });
-$('#t8').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.top8 = v === '1'; savePref('top8', v); render(); } });
+$('#t8').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (ROUNDS.includes(v)) { S.rounds = v; savePref('rounds', v); render(); } });
 $('#min').addEventListener('change', (e) => { S.min = +e.target.value; savePref('min', e.target.value); render(); });
 $('#srt').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.sort = v; savePref('sort', v); sideList(); } });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; sideList(); });
@@ -2109,8 +2513,30 @@ class Handler(BaseHTTPRequestHandler):
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
         elif path.startswith("/api/metagame/"):
             self._metagame_get(path.removeprefix("/api/metagame/"), query)
+        elif path.startswith("/card-image/"):
+            self._card_image(path.removeprefix("/card-image/").removesuffix(".jpg"))
         else:
             self._respond(404, b"Not found", "text/plain")
+
+    def _card_image(self, card_id: str) -> None:
+        if not CARD_ID_RE.match(card_id):
+            self._respond(404, b"Not found", "text/plain")
+            return
+        try:
+            path = card_image(card_id)
+        except (requests.RequestException, OSError):
+            self._respond(502, b"Could not download the card image", "text/plain")
+            return
+        if not path:
+            self._respond(404, b"Not found", "text/plain")
+            return
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=604800")
+        self.end_headers()
+        self.wfile.write(body)
 
     # ---- Challenge metagame API ------------------------------------------------
 
@@ -2159,7 +2585,17 @@ class Handler(BaseHTTPRequestHandler):
             except RuntimeError as e:
                 self._json(200, {"decklist": None, "error": str(e)})
             else:
-                self._json(200, {"decklist": decklist, "error": None if decklist else "Decklist not found."})
+                # Card types group the list; without them the page shows a plain main/sideboard list.
+                cards = None
+                if decklist:
+                    names = [n for _, n in decklist["main"] + decklist["side"]]
+                    try:
+                        cards = card_info(names)
+                    except (requests.RequestException, ValueError):
+                        cards = None
+                    if cards:
+                        prefetch_card_images([c.get("id", "") for c in cards.values()])
+                self._json(200, {"decklist": decklist, "cards": cards, "error": None if decklist else "Decklist not found."})
         else:
             self._respond(404, b"Not found", "text/plain")
 
@@ -2210,6 +2646,13 @@ class Handler(BaseHTTPRequestHandler):
 class ExclusiveServer(ThreadingHTTPServer):
     # On Windows, address reuse lets two programs bind the same port.
     allow_reuse_address = False
+
+    def handle_error(self, request, client_address) -> None:
+        # The browser closed the connection before the answer was sent: it no longer wants it
+        # (pointing at another card while a picture downloads, leaving the page). Nothing to report.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def main() -> None:
