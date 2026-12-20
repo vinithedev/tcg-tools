@@ -1,6 +1,6 @@
-# Builds the website (Home, Want list image, Metagame; Store search only explains how to
-# run the program) and publishes it on GitHub Pages. Every day it adds the new MTGO
-# Challenges of every format from the Videre Project API.
+# Builds the website (the Metagame as the home page, and the Want list image) and publishes
+# it on GitHub Pages. Every day it adds the new MTGO Challenges of every format from the
+# Videre Project API.
 #
 # The metagame data of each run is kept in the Actions cache for the next one, so this
 # workflow never commits. The repository's own data/ folder (committed by hand) is merged

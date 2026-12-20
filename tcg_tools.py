@@ -893,16 +893,55 @@ ACTIVE_LINK = ' class="active"'
 # The website (GitHub Pages) has the same pages as files. Links between them are relative,
 # because the site lives in a folder (https://user.github.io/tcg-tools/).
 SITE_FILES = {"/": "./", "/want-list": "want-list.html"}
+# What search engines (and link previews in messaging apps) show for each page of the website.
+SITE_META = {
+    "/": ("MTGO Challenge metagame: win rates of every deck",
+          "Win rates, play rates and matchups of the decks in the MTGO Challenges of FORMATS, "
+          "over the last 30, 60 or 90 days, with sample decklists. Updated every day."),
+    "/want-list": ("Want list image: your Magic card list as one picture",
+                   "Paste the Magic: The Gathering cards you are looking for and get one picture of them, "
+                   "with how many of each, to send in messaging apps instead of a list in text."),
+}
+
+
+def site_url() -> str:
+    """The website's address: https://<owner>.github.io/<repository>/."""
+    owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "vinithedev/tcg-tools").partition("/")
+    return f"https://{owner.lower()}.github.io/{repo}/"
+
+
+def site_meta(path: str, formats: list[str]) -> str:
+    """The <head> tags of a page of the website: description, address and link preview."""
+    def attr(v: str) -> str:
+        return v.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+
+    title, description = SITE_META[path]
+    names = ", ".join(formats[:-1]) + f" and {formats[-1]}" if len(formats) > 1 else "".join(formats)
+    description = description.replace("FORMATS", names or "every format")
+    url = site_url() + ("" if path == "/" else SITE_FILES[path])
+    return "".join(f"{tag}\n" for tag in (
+        f'<meta name="description" content="{attr(description)}">',
+        f'<link rel="canonical" href="{url}">',
+        '<meta property="og:type" content="website">',
+        f'<meta property="og:site_name" content="{APP_NAME}">',
+        f'<meta property="og:title" content="{attr(title)}">',
+        f'<meta property="og:description" content="{attr(description)}">',
+        f'<meta property="og:url" content="{url}">',
+        '<meta name="twitter:card" content="summary">',
+    ))
+
+
 # Card pictures seen once stay on the computer (see SERVICE_WORKER).
 SW_REGISTER = ("<script>if ('serviceWorker' in navigator) "
                "navigator.serviceWorker.register('sw.js').catch(() => {});</script>\n")
 
 
-def render_page(html: str, path: str, static: bool = False) -> str:
+def render_page(html: str, path: str, static: bool = False, meta: str = "") -> str:
     """Fill in the shared style and the top menu, marking the current page.
 
-    The app name is added to the end of every page title ("Card search | TCG Tools").
+    The app name is added to the end of every page title ("Want list image | TCG Tools").
     static: the website's copy, with links between files and the metagame reading files.
+    meta: tags added after the title (the website's search engine metadata).
     """
     def href(p: str) -> str:
         return SITE_FILES[p] if static else p
@@ -918,7 +957,7 @@ def render_page(html: str, path: str, static: bool = False) -> str:
     return (
         html.replace("/*SHARED_CSS*/", SHARED_CSS)
         .replace("<!--NAV-->", nav)
-        .replace("</title>", f" | {APP_NAME}</title>", 1)
+        .replace("</title>", f" | {APP_NAME}</title>\n{meta}", 1)
         .replace("</body>", SW_REGISTER + "</body>", 1)
     )
 
@@ -1198,7 +1237,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Challenge metagame</title>
+<title>MTGO Challenge metagame</title>
 <style>
 /*SHARED_CSS*/
   main { max-width: 1280px; }
@@ -1379,6 +1418,23 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Every view has its own address, to send to someone: #pauper is the Pauper overview,
+// #pauper/ruby-storm a deck of it.
+let FORMATS = [];
+const overviewHref = () => `#${slug(S.format)}`;
+const deckHref = (s) => `${overviewHref()}/${s}`;
+function hashDeck() {
+  const m = decodeURIComponent(location.hash.slice(1)).match(/^([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/);
+  const format = m && FORMATS.find((f) => slug(f) === m[1]);
+  return format ? { format, deck: m[2] || '' } : { format: null, deck: '' };
+}
+// The format named in the address, when it is not the one shown: show it.
+function formatFromHash() {
+  const f = hashDeck().format;
+  if (!f || f === S.format) return false;
+  S.format = f; savePref('format', f); $('#format').value = f;
+  return true;
+}
 // Dates are always shown as year-month-day: "2025-12-25".
 const fmtDate = (iso) => String(iso).slice(0, 10);
 // The website (GitHub Pages) has no program behind it: it reads files remade every day.
@@ -1502,13 +1558,13 @@ function gameCell(w, n) {
 function sideList() {
   const q = S.q.trim().toLowerCase();
   const rows = C ? C.arch.filter((o) => o.decks > 0 && (!q || o.name.toLowerCase().includes(q))) : [];
-  const current = location.hash.slice(3);
+  const current = hashDeck().deck;
   const byField = S.sort === 'field';
   const row = (o) => {
     const f = o.field, ok = o.n >= S.min;
     const val = byField ? (f ? pct(f.e, 0) : '–') : (o.n ? pct(o.wr, 0) : '–');
     const c = !ok ? 'even' : byField ? (f ? cls(f.lo, f.hi) : 'even') : cls(o.lo, o.hi);
-    return `<li><a href="#d-${o.slug}" ${o.slug === current ? 'aria-current="true"' : ''} class="${ok ? '' : 'lo'}">
+    return `<li><a href="${deckHref(o.slug)}" ${o.slug === current ? 'aria-current="true"' : ''} class="${ok ? '' : 'lo'}">
     <b>${esc(o.name)}</b><span class="wr ${c}">${val}</span>
     <small>${pct(o.share)} of decklists · ${o.n} matches</small>${byField && f ? `<span class="rng">${range(f.lo, f.hi)}</span>` : ''}</a></li>`;
   };
@@ -1567,7 +1623,7 @@ function overview() {
     <div class="key"><span><i style="background:var(--accent)"></i>Clearly above 50%</span><span><i style="background:var(--error)"></i>Clearly below 50%</span><span><i style="background:var(--muted)"></i>Could be 50%</span></div>
     <h2 class="sec">All decks</h2>
     <div class="scroll"><table><thead><tr><th>Deck</th><th class="n">Share</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th style="width:30%">95% interval</th><th class="n" title="Expected match win rate against ${fieldName()}">Vs. field</th></tr></thead>
-    <tbody>${el.map((o) => `<tr><td><a href="#d-${o.slug}">${esc(o.name)}</a></td><td class="n">${pct(o.share)}</td><td class="n">${o.n}</td><td class="n">${o.w}-${o.l}</td><td class="n ${cls(o.lo, o.hi)}"><b>${pct(o.wr)}</b></td><td>${ciBar(o)}</td><td class="n ${cls(o.field.lo, o.field.hi)}" title="95% interval ${range(o.field.lo, o.field.hi)}">${pct(o.field.e)}</td></tr>`).join('') || `<tr><td colspan="7" class="small">No deck reached ${S.min} matches. Try a lower minimum sample or a longer period.</td></tr>`}</tbody></table></div>
+    <tbody>${el.map((o) => `<tr><td><a href="${deckHref(o.slug)}">${esc(o.name)}</a></td><td class="n">${pct(o.share)}</td><td class="n">${o.n}</td><td class="n">${o.w}-${o.l}</td><td class="n ${cls(o.lo, o.hi)}"><b>${pct(o.wr)}</b></td><td>${ciBar(o)}</td><td class="n ${cls(o.field.lo, o.field.hi)}" title="95% interval ${range(o.field.lo, o.field.hi)}">${pct(o.field.e)}</td></tr>`).join('') || `<tr><td colspan="7" class="small">No deck reached ${S.min} matches. Try a lower minimum sample or a longer period.</td></tr>`}</tbody></table></div>
     <p class="small">${C.unknown.toLocaleString('en-US')} matches were left out because at least one player had no published decklist.</p>`;
   draw(el);
 }
@@ -1614,7 +1670,7 @@ function draw(el) {
     }
     if (!spot) continue;
     boxes.push([spot.bx, spot.ly, w]);
-    g += `<a href="#d-${o.slug}"><text class="lab" x="${spot.lx}" y="${spot.ly}" text-anchor="${spot.anchor}">${esc(o.name)}</text></a>`;
+    g += `<a href="${deckHref(o.slug)}"><text class="lab" x="${spot.lx}" y="${spot.ly}" text-anchor="${spot.anchor}">${esc(o.name)}</text></a>`;
   }
   g += '<circle id="hl" r="8" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/>';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1624,7 +1680,7 @@ function draw(el) {
     svg.dataset.bound = '1';
     svg.addEventListener('pointermove', (ev) => { const d = nearestDot(ev); d ? showTip(d) : hideTip(); });
     svg.addEventListener('pointerleave', hideTip);
-    svg.addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const d = nearestDot(ev); if (d) location.hash = '#d-' + d.o.slug; });
+    svg.addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const d = nearestDot(ev); if (d) location.hash = deckHref(d.o.slug); });
   }
 }
 
@@ -1678,7 +1734,7 @@ const resizeObserver = new ResizeObserver(() => points.length && $('#sc') && dra
 // ---- deck page ---------------------------------------------------------------
 function deckPage(s) {
   const o = C.arch.find((a) => a.slug === s);
-  if (!o) { $('#view').innerHTML = '<p>This deck has no data in the selected format and period. <a href="#">Back to the overview</a>.</p>'; return; }
+  if (!o) { $('#view').innerHTML = '<p>This deck has no data in the selected format and period. <a href="${overviewHref()}">Back to the overview</a>.</p>'; return; }
   const vs = [...o.vs.entries()].map(([j, v]) => { const n = v.w + v.l, [lo, hi] = wilson(v.w, n); return { ...v, name: C.arch[j].name, slug: C.arch[j].slug, n, wr: v.w / n, lo, hi }; }).sort((a, b) => b.n - a.n || b.wr - a.wr);
   const ahead = vs.filter((v) => v.lo > 0.5), behind = vs.filter((v) => v.hi < 0.5);
   const worst = vs.filter((v) => v.n >= 8).sort((a, b) => a.wr - b.wr)[0];
@@ -1698,7 +1754,7 @@ function deckPage(s) {
     fieldHtml = `<div class="field">
       <p><b class="${c}">${head}</b> Expected match win rate <b>${pct(f.e, 0)}</b>, 95% interval ${range(f.lo, f.hi)}, against ${fieldName()}, each weighted by its share of decklists, the mirror included.${f.real < 0.5 ? ' Less than half of this field has real matches behind it, so the estimate leans towards 50%.' : ''}</p>
       ${ciBar({ wr: f.e, lo: f.lo, hi: f.hi })}
-      ${k ? `<p class="small">Costliest matchup: <a href="#d-${k.b.slug}">${esc(k.b.name)}</a> (${pct(k.b.share)} of decklists, ${pct(k.wr, 0)} in ${k.n} match${k.n === 1 ? '' : 'es'}).</p>` : ''}
+      ${k ? `<p class="small">Costliest matchup: <a href="${deckHref(k.b.slug)}">${esc(k.b.name)}</a> (${pct(k.b.share)} of decklists, ${pct(k.wr, 0)} in ${k.n} match${k.n === 1 ? '' : 'es'}).</p>` : ''}
       <p class="small">Matchups with few matches count close to even: each gets 10 extra matches at 50%.</p>
     </div>`;
   }
@@ -1723,7 +1779,7 @@ function deckPage(s) {
   // Sample decklist: the best run in the period (most recent on a tie).
   const best = [...mine].sort((a, b) => (b[3] - b[4] + b[5] * 0.5) - (a[3] - a[4] + a[5] * 0.5) || b[0] - a[0])[0];
   $('#view').innerHTML = `
-    <p class="small"><a href="#">Overview</a> / ${esc(o.name)}</p>
+    <p class="small"><a href="${overviewHref()}">Overview</a> / ${esc(o.name)}</p>
     <h2 class="lead">${esc(o.name)}</h2>
     <div class="kpi">
       <div><span class="num ${lowSample ? 'even' : cls(o.lo, o.hi)}">${o.n ? pct(o.wr) : '–'}</span><small>non-mirror win rate</small></div>
@@ -1735,7 +1791,7 @@ function deckPage(s) {
     ${sbHtml}
     <p class="verdict">${esc(verdictText)}</p>
     ${fold('matchups', 'Matchups', `<div class="scroll"><table><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th>95% interval</th><th class="n" title="Game win rate in game 1, and how many games">Game 1</th><th class="n" title="Game win rate in games 2 and 3, after sideboarding, and how many games">Games 2–3</th></tr></thead>
-    <tbody>${vs.map((v) => `<tr><td><a href="#d-${v.slug}">${esc(v.name)}</a></td><td class="n">${v.n}</td><td class="n">${v.w}-${v.l}</td><td class="n ${cls(v.lo, v.hi)}">${pct(v.wr, 0)}</td><td>${ciBar(v)}</td><td class="n">${gameCell(v.g1w, v.g1n)}</td><td class="n">${gameCell(v.pbw, v.pbn)}</td></tr>`).join('') || '<tr><td colspan="7">No matchups in this period.</td></tr>'}</tbody></table></div>
+    <tbody>${vs.map((v) => `<tr><td><a href="${deckHref(v.slug)}">${esc(v.name)}</a></td><td class="n">${v.n}</td><td class="n">${v.w}-${v.l}</td><td class="n ${cls(v.lo, v.hi)}">${pct(v.wr, 0)}</td><td>${ciBar(v)}</td><td class="n">${gameCell(v.g1w, v.g1n)}</td><td class="n">${gameCell(v.pbw, v.pbn)}</td></tr>`).join('') || '<tr><td colspan="7">No matchups in this period.</td></tr>'}</tbody></table></div>
     <p class="small">Mirrors in this period: ${o.mir}. Matchups with few matches have wide intervals: a 3-0 does not mean much.</p>`)}
     ${fold('finishes', 'Best finishes', `<ul class="res">${finishes.map((d) => { const e = D.events[d[0]]; return `<li><b>${esc(d[2])}</b>: ${d[3]}-${d[4]}${d[5] ? ', Top 8' : ''} in the Challenge ${e[2]} on ${fmtDate(e[1])}</li>`; }).join('') || '<li>None in this period.</li>'}</ul>`)}
     ${best ? fold('decklist', 'Sample decklist', '<div id="decklist"></div>') : ''}`;
@@ -1853,7 +1909,7 @@ async function showDecklist(o, d) {
     }
   }
   const target = $('#decklist');
-  if (!target || location.hash.slice(3) !== o.slug) return; // the user moved on
+  if (!target || hashDeck().deck !== o.slug) return; // the user moved on
   const L = decklists.get(key);
   if (L.error) { target.innerHTML = header + `<p class="small">Could not load the decklist: ${esc(L.error)}</p>`; decklists.delete(key); return; }
   target.innerHTML = header + '<div class="deck-actions"><button class="secondary" id="cp">Copy decklist</button><button class="secondary" id="savetxt">Download .txt</button></div>'
@@ -1892,8 +1948,10 @@ function render() {
   }
   compute();
   sideList();
-  const h = location.hash;
-  if (h.startsWith('#d-')) deckPage(h.slice(3)); else overview();
+  const { deck } = hashDeck();
+  const address = deck ? deckHref(deck) : overviewHref();
+  if (location.hash !== address) history.replaceState(null, '', address); // the page itself, or an unknown address
+  if (deck) deckPage(deck); else overview();
   const sc = $('#sc'); if (sc) resizeObserver.observe(sc);
 }
 
@@ -2003,20 +2061,31 @@ async function startDownload(checkOnly) {
 $('#download').addEventListener('click', () => startDownload(false));
 $('#check').addEventListener('click', () => startDownload(true));
 $('#stop').addEventListener('click', () => { fetch('/api/metagame/stop', { method: 'POST' }); $('#ptext').textContent = 'Stopping after the current event…'; });
-$('#format').addEventListener('change', (e) => { S.format = e.target.value; savePref('format', S.format); D = null; loadData(); });
+$('#format').addEventListener('change', (e) => {
+  S.format = e.target.value; savePref('format', S.format); D = null;
+  // The overview of the new format (Back in the browser returns to what was shown before).
+  history.pushState(null, '', overviewHref());
+  loadData();
+});
 $('#per').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.days = +v; savePref('days', v); render(); loadData(); } });
 $('#t8').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (ROUNDS.includes(v)) { S.rounds = v; savePref('rounds', v); render(); } });
 $('#min').addEventListener('change', (e) => { S.min = +e.target.value; savePref('min', e.target.value); render(); });
 $('#srt').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.sort = v; savePref('sort', v); sideList(); } });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; sideList(); });
 // Opening a deck or the overview is a click by the user, so it starts at the top of the page.
-addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0 }); });
+addEventListener('hashchange', () => {
+  window.scrollTo({ top: 0 });
+  if (formatFromHash()) { D = null; loadData(); } else render();
+});
 
 (async () => {
   try {
     if (STATIC) $('#kept').textContent = 'The website adds the new Challenges once a day.';
     const f = await (await fetch(STATIC ? 'data/formats.json' : '/api/metagame/formats')).json();
+    FORMATS = f.formats;
     if (!f.formats.includes(S.format)) S.format = f.formats.includes('Pauper') ? 'Pauper' : f.formats[0];
+    const linked = hashDeck().format; // a link to a deck of another format
+    if (linked) { S.format = linked; savePref('format', linked); }
     $('#format').innerHTML = f.formats.map((x) => `<option value="${esc(x)}"${x === S.format ? ' selected' : ''}>${esc(x)}${f.downloaded.includes(x) ? '' : ' (not downloaded)'}</option>`).join('');
   } catch (err) {
     $('#coverage').textContent = `Could not load the formats (${err.message}).`;
@@ -2075,14 +2144,7 @@ async function trim(cache) {
 '''
 
 PAGES = {"/": METAGAME_PAGE, "/want-list": WANT_LIST_PAGE}
-PAGE_ALIASES = {"/index.html": "/", "/metagame": "/", "/showcase": "/want-list"}  # older addresses still work
-# The website's older address of the Metagame (metagame.html) goes to the home page.
-OLD_METAGAME_PAGE = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Challenge metagame</title>
-<meta http-equiv="refresh" content="0; url=./">
-<script>location.replace('./' + location.hash);</script></head>
-<body><a href="./">Challenge metagame</a></body></html>
-"""
+PAGE_ALIASES = {"/index.html": "/"}
 
 # =============================================================================
 # Local server
@@ -2331,8 +2393,14 @@ def build_site(out: Path, update: bool = True) -> int:
 
     for page, html in PAGES.items():
         name = "index.html" if page == "/" else SITE_FILES[page]
-        (out / name).write_text(render_page(html, page, static=True), encoding="utf-8")
-    (out / "metagame.html").write_text(OLD_METAGAME_PAGE, encoding="utf-8")
+        (out / name).write_text(render_page(html, page, static=True, meta=site_meta(page, shown)), encoding="utf-8")
+    # The list of pages for search engines (give its address in Google Search Console).
+    # The views inside the Metagame (#pauper, #pauper/ruby-storm) are one page to them.
+    urls = "".join(f"  <url><loc>{site_url()}{'' if p == '/' else SITE_FILES[p]}</loc>"
+                   f"<lastmod>{stamp[:10]}</lastmod></url>\n" for p in PAGES)
+    (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                     f"{urls}</urlset>\n", encoding="utf-8")
     (out / "sw.js").write_text(SERVICE_WORKER, encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")  # plain files, no Jekyll
 
