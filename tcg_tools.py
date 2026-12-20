@@ -319,7 +319,8 @@ VIDERE_API = "https://api.videreproject.com"
 VIDERE_USER_AGENT = "tcg-tools/0.1 (+personal use)"
 VIDERE_DELAY = 0.2  # seconds between API requests
 VIDERE_PAGE_SIZE = 500  # the API's maximum
-VIDERE_FORMATS = ["Standard", "Modern", "Pioneer", "Vintage", "Legacy", "Pauper", "Premodern"]
+# Also the order of the format list on the page; formats the API adds later go at the end.
+VIDERE_FORMATS = ["Pauper", "Modern", "Premodern", "Legacy", "Standard", "Vintage", "Pioneer"]
 HIDDEN_FORMATS = {"Extended", "Classic"}  # formats the API has that are not offered
 METAGAME_DIR = Path(__file__).resolve().parent / "data" / "metagame"
 PERIOD_OPTIONS = [30, 60, 90]  # days; keep in step with the period buttons on the page
@@ -379,7 +380,9 @@ class VidereClient:
                 doc = self._get("/openapi.json", {})
                 params = doc["paths"]["/events/{format}"]["get"]["parameters"]
                 enum = next(p["schema"]["enum"] for p in params if p.get("name") == "format")
-                self._formats = [str(f) for f in enum if str(f) not in HIDDEN_FORMATS] or VIDERE_FORMATS
+                known = [str(f) for f in enum if str(f) not in HIDDEN_FORMATS]
+                order = {f: i for i, f in enumerate(VIDERE_FORMATS)}
+                self._formats = sorted(known, key=lambda f: order.get(f, len(order))) or VIDERE_FORMATS
             except (RuntimeError, KeyError, StopIteration, TypeError, ValueError):
                 return VIDERE_FORMATS
         return self._formats
@@ -1453,7 +1456,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
   aside.panel { padding: 12px; }
   aside input { width: 100%; padding: 8px 10px; font: inherit; }
   .sort { display: flex; gap: 6px; margin: 10px 0; }
-  .sort button { flex: 1; background: none; color: var(--muted); border: 1px solid var(--border); padding: 6px; font-weight: 500; font-size: 14px; }
+  .sort button { flex: 1 1 auto; white-space: nowrap; background: none; color: var(--muted); border: 1px solid var(--border); padding: 6px 4px; font-weight: 500; font-size: 13px; }
   .sort button[aria-pressed=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
   .dl { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow: auto; }
   .dl a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px; border-radius: 6px; text-decoration: none; color: var(--text); }
@@ -1462,6 +1465,13 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
   .dl small { color: var(--muted); font-size: 13px; grid-column: 1; }
   .dl .wr { font-weight: 600; text-align: right; }
   .dl .lo { opacity: .55; }
+  .dl .rng { grid-column: 2; text-align: right; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .dl .grp { display: flex; justify-content: space-between; gap: 8px; padding: 12px 8px 4px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border); }
+  .dl .grp span { color: var(--muted); font-weight: 400; }
+  #srtnote { margin: 0 0 8px; }
+  .field { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+  .field p { margin: 0 0 8px; }
+  .field .ci { margin: 4px 0 10px; }
   #view { min-width: 0; }
   .lead { font-size: clamp(22px, 3vw, 32px); margin: 0 0 10px; line-height: 1.15; }
   .intro { color: var(--muted); margin: 0 0 16px; }
@@ -1473,6 +1483,11 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
   @media (max-width: 600px) { #sc { height: 340px; } }
   #sc text { font: 12px system-ui, sans-serif; fill: var(--muted); }
   #sc .lab { fill: var(--text); font-weight: 500; cursor: pointer; }
+  #sc.hot { cursor: pointer; }
+  .chart { position: relative; }
+  .tip { position: absolute; z-index: 2; pointer-events: none; max-width: 300px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); font-size: 14px; line-height: 1.4; }
+  .tip b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .tip span { display: block; color: var(--muted); }
   .key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
   .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
   .scroll { overflow-x: auto; }
@@ -1544,7 +1559,8 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
     <aside class="panel">
       <label class="hidden" for="q">Search decks</label>
       <input id="q" type="search" placeholder="Search decks" autocomplete="off">
-      <div class="sort" id="srt"><button data-v="share">Most played</button><button data-v="wr">Win rate</button></div>
+      <div class="sort" id="srt"><button data-v="share">Most played</button><button data-v="wr">Win rate</button><button data-v="field">Vs. field</button></div>
+      <p class="small hidden" id="srtnote">Expected match win rate at a Challenge of the top 40 decks, each as common as its share of decklists. Under each number, its 95% interval.</p>
       <ul class="dl" id="list"></ul>
     </aside>
     <section id="view" class="panel"><p class="empty-state">Loading…</p></section>
@@ -1555,6 +1571,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
       <h3>How the numbers are calculated</h3>
       <p>Every Challenge match counts once. Mirrors (the same archetype on both sides) and byes are excluded. Matches against players without a published decklist are excluded too, because there is no way to tell whether they were mirrors: MTGO only publishes the Top 32 decklists.</p>
       <p>Intervals are 95% (Wilson method). Blue: the whole interval is above 50%. Red: the whole interval is below 50%. Gray: it could be 50%.</p>
+      <p>Vs. field: the expected match win rate at a Challenge where the opponents are the top 40 decks, each as often as its share of decklists. Each matchup gets 10 extra matches at 50% (a Beta posterior), so matchups with few matches count close to even; the mirror counts as 50%. The interval adds up the variance of every matchup. Method from <a href="https://fmssn.github.io/Pauper-Research/#methods" target="_blank" rel="noopener">Pauper Meta Lab</a>.</p>
     </div>
     <div>
       <h3>Where the data comes from</h3>
@@ -1584,6 +1601,36 @@ function wilson(w, n) {
   return [Math.max(0, c - h), Math.min(1, c + h)];
 }
 const cls = (lo, hi) => (lo > 0.5 ? 'up' : hi < 0.5 ? 'down' : 'even');
+// "49.8–57%": whole percents, unless rounding would put a bound on the wrong side of 50%.
+const bound = (x) => { const r = Math.round(100 * x); return (x < 0.5 && r >= 50) || (x > 0.5 && r <= 50) ? (100 * x).toFixed(1) : String(r); };
+const range = (lo, hi) => `${bound(lo)}–${bound(hi)}%`;
+
+// ---- vs. field (method from Pauper Meta Lab) -----------------------------------
+// Expected match win rate against the top FIELD_SIZE decks, each weighted by its
+// share of decklists. Each matchup is a Beta posterior with PRIOR extra matches at
+// 50%; the mirror counts as 50% with no variance.
+const FIELD_SIZE = 40, PRIOR = 10, Z = 1.959964;
+function vsField(o, field) {
+  const opp = field.includes(o) ? field : field.concat(o);
+  const total = opp.reduce((s, b) => s + b.share, 0);
+  if (!total) return null;
+  let e = 0, v = 0, real = 0, others = 0, cost = null;
+  for (const b of opp) {
+    const s = b.share / total;
+    if (b === o) { e += s * 0.5; continue; }
+    const r = o.vs.get(b.i) || { w: 0, l: 0 }, n = r.w + r.l;
+    const al = r.w + PRIOR / 2, be = n - r.w + PRIOR / 2, p = al / (al + be);
+    e += s * p;
+    v += s * s * (al * be) / ((al + be) ** 2 * (al + be + 1));
+    real += s * n / (n + PRIOR); others += s;
+    const lost = s * (0.5 - p); // expected match wins lost to this deck
+    if (lost > 0 && (!cost || lost > cost.lost)) cost = { b, lost, wr: r.w / n, n };
+  }
+  const h = Z * Math.sqrt(v);
+  return { e, lo: Math.max(0, e - h), hi: Math.min(1, e + h), real: others ? real / others : 0, cost };
+}
+const fieldName = () => (C.field.length < FIELD_SIZE ? `all ${C.field.length} decks` : `the top ${FIELD_SIZE} decks`);
+
 const COLORS = { up: 'var(--accent)', down: 'var(--error)', even: 'var(--muted)' };
 
 const readPref = (k, def) => { try { return localStorage.getItem('metagame.' + k) ?? def; } catch { return def; } };
@@ -1625,18 +1672,44 @@ function compute() {
     o.share = nDecks ? o.decks / nDecks : 0;
     o.gwr = o.gw + o.gl ? o.gw / (o.gw + o.gl) : 0;
   }
-  C = { arch, total, known, mirrors, unknown, nDecks, nEvents: D.events.length };
+  const field = arch.filter((o) => o.decks > 0).sort((a, b) => b.decks - a.decks).slice(0, FIELD_SIZE);
+  for (const o of arch) o.field = o.n ? vsField(o, field) : null;
+  C = { arch, field, total, known, mirrors, unknown, nDecks, nEvents: D.events.length };
 }
 
 // ---- side list ---------------------------------------------------------------
 function sideList() {
   const q = S.q.trim().toLowerCase();
   const rows = C ? C.arch.filter((o) => o.decks > 0 && (!q || o.name.toLowerCase().includes(q))) : [];
-  rows.sort(S.sort === 'wr' ? (a, b) => (b.n >= S.min) - (a.n >= S.min) || b.wr - a.wr : (a, b) => b.decks - a.decks);
   const current = location.hash.slice(3);
-  $('#list').innerHTML = rows.map((o) => `<li><a href="#d-${o.slug}" ${o.slug === current ? 'aria-current="true"' : ''} class="${o.n < S.min ? 'lo' : ''}">
-    <b>${esc(o.name)}</b><span class="wr ${o.n >= S.min ? cls(o.lo, o.hi) : 'even'}">${o.n ? pct(o.wr, 0) : '–'}</span>
-    <small>${pct(o.share)} of decklists · ${o.n} matches</small></a></li>`).join('') || '<li class="small">No decks.</li>';
+  const byField = S.sort === 'field';
+  const row = (o) => {
+    const f = o.field, ok = o.n >= S.min;
+    const val = byField ? (f ? pct(f.e, 0) : '–') : (o.n ? pct(o.wr, 0) : '–');
+    const c = !ok ? 'even' : byField ? (f ? cls(f.lo, f.hi) : 'even') : cls(o.lo, o.hi);
+    return `<li><a href="#d-${o.slug}" ${o.slug === current ? 'aria-current="true"' : ''} class="${ok ? '' : 'lo'}">
+    <b>${esc(o.name)}</b><span class="wr ${c}">${val}</span>
+    <small>${pct(o.share)} of decklists · ${o.n} matches</small>${byField && f ? `<span class="rng">${range(f.lo, f.hi)}</span>` : ''}</a></li>`;
+  };
+  let html;
+  if (byField) {
+    const ok = rows.filter((o) => o.n >= S.min && o.field).sort((a, b) => b.field.e - a.field.e);
+    const few = rows.filter((o) => !(o.n >= S.min && o.field)).sort((a, b) => (b.field?.e ?? 0) - (a.field?.e ?? 0) || b.decks - a.decks);
+    const groups = [
+      ['Favored against the field', 'up', ok.filter((o) => cls(o.field.lo, o.field.hi) === 'up')],
+      ['Could be even', 'even', ok.filter((o) => cls(o.field.lo, o.field.hi) === 'even')],
+      ['Behind against the field', 'down', ok.filter((o) => cls(o.field.lo, o.field.hi) === 'down')],
+      [`Fewer than ${S.min} matches`, 'even', few],
+    ];
+    html = groups.filter((g) => g[2].length).map(([title, c, list]) =>
+      `<li class="grp ${c}">${title}<span>${list.length} deck${list.length === 1 ? '' : 's'}</span></li>` + list.map(row).join('')).join('');
+  } else {
+    rows.sort(S.sort === 'wr' ? (a, b) => (b.n >= S.min) - (a.n >= S.min) || b.wr - a.wr : (a, b) => b.decks - a.decks);
+    html = rows.map(row).join('');
+  }
+  $('#list').innerHTML = html || '<li class="small">No decks.</li>';
+  $('#srtnote').classList.toggle('hidden', !byField);
+  if (C) $('#srtnote').textContent = `Expected match win rate at a Challenge of ${fieldName()}, each as common as its share of decklists. Under each number, its 95% interval.`;
   document.querySelectorAll('#srt button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.sort));
 }
 
@@ -1668,12 +1741,12 @@ function overview() {
       <div><span class="num">${C.mirrors.toLocaleString('en-US')}</span><small>mirrors excluded</small></div>
     </div>
     <h2 class="sec">Meta share × win rate</h2>
-    <p class="small">Each dot is an archetype with ${S.min}+ matches. The vertical line is the 95% interval. Click a name to open the deck.</p>
-    <svg id="sc" role="img" aria-label="Chart of meta share against win rate"></svg>
+    <p class="small">Each dot is an archetype with ${S.min}+ matches. The vertical line is the 95% interval. Point at a dot for its numbers; click it or its name to open the deck.</p>
+    <div class="chart"><svg id="sc" role="img" aria-label="Chart of meta share against win rate"></svg><div id="tip" class="tip hidden" role="tooltip"></div></div>
     <div class="key"><span><i style="background:var(--accent)"></i>Clearly above 50%</span><span><i style="background:var(--error)"></i>Clearly below 50%</span><span><i style="background:var(--muted)"></i>Could be 50%</span></div>
     <h2 class="sec">All decks</h2>
-    <div class="scroll"><table><thead><tr><th>Deck</th><th class="n">Share</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th style="width:30%">95% interval</th></tr></thead>
-    <tbody>${el.map((o) => `<tr><td><a href="#d-${o.slug}">${esc(o.name)}</a></td><td class="n">${pct(o.share)}</td><td class="n">${o.n}</td><td class="n">${o.w}-${o.l}</td><td class="n ${cls(o.lo, o.hi)}"><b>${pct(o.wr)}</b></td><td>${ciBar(o)}</td></tr>`).join('') || `<tr><td colspan="6" class="small">No deck reached ${S.min} matches. Try a lower minimum sample or a longer period.</td></tr>`}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Deck</th><th class="n">Share</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th style="width:30%">95% interval</th><th class="n" title="Expected match win rate against ${fieldName()}">Vs. field</th></tr></thead>
+    <tbody>${el.map((o) => `<tr><td><a href="#d-${o.slug}">${esc(o.name)}</a></td><td class="n">${pct(o.share)}</td><td class="n">${o.n}</td><td class="n">${o.w}-${o.l}</td><td class="n ${cls(o.lo, o.hi)}"><b>${pct(o.wr)}</b></td><td>${ciBar(o)}</td><td class="n ${cls(o.field.lo, o.field.hi)}" title="95% interval ${range(o.field.lo, o.field.hi)}">${pct(o.field.e)}</td></tr>`).join('') || `<tr><td colspan="7" class="small">No deck reached ${S.min} matches. Try a lower minimum sample or a longer period.</td></tr>`}</tbody></table></div>
     <p class="small">${C.unknown.toLocaleString('en-US')} matches were left out because at least one player had no published decklist.</p>`;
   draw(el);
 }
@@ -1681,6 +1754,7 @@ function overview() {
 let points = [];
 function draw(el) {
   points = el;
+  dots = [];
   const svg = $('#sc');
   if (!svg || !el.length) return;
   const W = svg.clientWidth || 600, H = svg.clientHeight || 420, m = { l: 44, r: 16, t: 12, b: 46 };
@@ -1700,7 +1774,8 @@ function draw(el) {
   const boxes = [];
   for (const o of el) {
     const c = COLORS[cls(o.lo, o.hi)], cx = X(o.share), cy = Y(o.wr);
-    g += `<line x1="${cx}" x2="${cx}" y1="${Y(o.lo)}" y2="${Y(o.hi)}" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${c}"><title>${esc(o.name)}: ${pct(o.wr)} (${o.w}-${o.l}), ${pct(o.share)} of decklists</title></circle>`;
+    g += `<line id="wl${dots.length}" x1="${cx}" x2="${cx}" y1="${Y(o.lo)}" y2="${Y(o.hi)}" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${c}"/>`;
+    dots.push({ o, x: cx, y: cy, top: Y(o.hi), bottom: Y(o.lo), k: dots.length });
   }
   for (const o of ord) {
     if (!labeled.has(o.i)) continue;
@@ -1713,8 +1788,62 @@ function draw(el) {
     boxes.push([bx, ly, w]);
     g += `<a href="#d-${o.slug}"><text class="lab" x="${lx}" y="${ly}" text-anchor="${anchor}">${esc(o.name)}</text></a>`;
   }
+  g += '<circle id="hl" r="8" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/>';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
+  hideTip();
+  if (!svg.dataset.bound) {
+    svg.dataset.bound = '1';
+    svg.addEventListener('pointermove', (ev) => { const d = nearestDot(ev); d ? showTip(d) : hideTip(); });
+    svg.addEventListener('pointerleave', hideTip);
+    svg.addEventListener('click', (ev) => { if (ev.target.closest('a')) return; const d = nearestDot(ev); if (d) location.hash = '#d-' + d.o.slug; });
+  }
+}
+
+// ---- chart tooltip: point at a dot or its interval line for its numbers, click to open the deck ----
+let dots = [], hotLine = null;
+function nearestDot(ev) {
+  const svg = $('#sc'), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+  const sx = vb.width / r.width, sy = vb.height / r.height;
+  const mx = (ev.clientX - r.left) * sx, my = (ev.clientY - r.top) * sy;
+  let best = null, bestD = Infinity;
+  for (const d of dots) {
+    // Within 14 screen pixels of the dot, or 6 pixels to the side of the interval line.
+    const toDot = Math.hypot((d.x - mx) / sx, (d.y - my) / sy);
+    const toLine = my >= d.top && my <= d.bottom ? Math.abs(d.x - mx) / sx : Infinity;
+    // Lines of decks with the same share overlap: then the dot nearest the pointer wins.
+    const onDot = toDot < 14 ? toDot : Infinity, onLine = toLine <= 6 ? toLine + toDot * 1e-3 : Infinity;
+    const dist = Math.min(onDot, onLine);
+    if (dist < bestD) { best = d; bestD = dist; best.tipY = onDot <= onLine ? d.y : my; }
+  }
+  return best;
+}
+function showTip(d) {
+  const svg = $('#sc'), tip = $('#tip'), hl = $('#hl'), o = d.o, f = o.field;
+  hl.setAttribute('cx', d.x); hl.setAttribute('cy', d.y); hl.setAttribute('visibility', 'visible');
+  if (hotLine) hotLine.setAttribute('stroke-opacity', '.5');
+  hotLine = $('#wl' + d.k);
+  if (hotLine) hotLine.setAttribute('stroke-opacity', '1');
+  svg.classList.add('hot');
+  const verdict = { up: 'clearly above 50%', down: 'clearly below 50%', even: 'could be 50%' }[cls(o.lo, o.hi)];
+  tip.innerHTML = `<b>${esc(o.name)}</b>${pct(o.wr, 0)} win rate (${range(o.lo, o.hi)}), ${verdict}`
+    + `<span>${pct(o.share)} of decklists, ${o.n.toLocaleString('en-US')} matches</span>`
+    + (f ? `<span>Vs. field ${pct(f.e, 0)} (${range(f.lo, f.hi)})</span>` : '');
+  tip.classList.remove('hidden');
+  // Place it above and to the right of the pointed spot, flipped when it would leave the chart.
+  const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+  const px = d.x * r.width / vb.width, py = (d.tipY ?? d.y) * r.height / vb.height;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = px + 14, top = py - h - 10;
+  if (left + w > r.width) left = Math.max(0, px - 14 - w);
+  if (top < 0) top = py + 14;
+  tip.style.left = left + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() {
+  $('#tip')?.classList.add('hidden');
+  $('#hl')?.setAttribute('visibility', 'hidden');
+  if (hotLine) { hotLine.setAttribute('stroke-opacity', '.5'); hotLine = null; }
+  $('#sc')?.classList.remove('hot');
 }
 const resizeObserver = new ResizeObserver(() => points.length && $('#sc') && draw(points));
 
@@ -1731,6 +1860,20 @@ function deckPage(s) {
       + (lowSample ? ` The sample is below the ${S.min}-match minimum, so read it with care.` : '')
       + (ahead.length || behind.length ? ` Clearly ahead against ${ahead.length} deck${ahead.length === 1 ? '' : 's'} and clearly behind against ${behind.length}.` : '')
       + (worst ? ` Worst matchup with 8+ matches: ${worst.name} (${pct(worst.wr, 0)} over ${worst.n}).` : '');
+  const f = o.field;
+  let fieldHtml = '';
+  if (f) {
+    const c = cls(f.lo, f.hi);
+    const head = c === 'up' ? 'Favored against the field.' : c === 'down' ? 'Behind against the field.'
+      : f.e >= 0.5 ? 'Leans favored against the field, could be even.' : 'Leans behind against the field, could be even.';
+    const k = f.cost;
+    fieldHtml = `<div class="field">
+      <p><b class="${c}">${head}</b> Expected match win rate <b>${pct(f.e, 0)}</b>, 95% interval ${range(f.lo, f.hi)}, against ${fieldName()}, each weighted by its share of decklists, the mirror included.${f.real < 0.5 ? ' Less than half of this field has real matches behind it, so the estimate leans towards 50%.' : ''}</p>
+      ${ciBar({ wr: f.e, lo: f.lo, hi: f.hi })}
+      ${k ? `<p class="small">Costliest matchup: <a href="#d-${k.b.slug}">${esc(k.b.name)}</a> (${pct(k.b.share)} of decklists, ${pct(k.wr, 0)} in ${k.n} match${k.n === 1 ? '' : 'es'}).</p>` : ''}
+      <p class="small">Matchups with few matches count close to even: each gets 10 extra matches at 50%.</p>
+    </div>`;
+  }
   const mine = D.decks.filter((d) => d[1] === o.i);
   const finishes = [...mine].sort((a, b) => b[5] - a[5] || (b[3] - b[4]) - (a[3] - a[4]) || b[0] - a[0]).slice(0, 8);
   // Sample decklist: the best run in the period (most recent on a tie).
@@ -1744,6 +1887,7 @@ function deckPage(s) {
       <div><span class="num">${pct(o.share)}</span><small>of decklists (${o.decks})</small></div>
       <div><span class="num">${o.gw + o.gl ? pct(o.gwr) : '–'}</span><small>game win rate</small></div>
     </div>
+    ${fieldHtml}
     <p class="verdict">${esc(verdictText)}</p>
     <h2 class="sec">Matchups</h2>
     <div class="scroll"><table><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th>95% interval</th></tr></thead>
