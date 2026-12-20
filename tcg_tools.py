@@ -3,11 +3,14 @@
 Pages:
     /               home, choose a tool
     /store-search   search card prices and stock across online stores
-    /showcase       build one image with the pictures of a card list
+    /want-list      turn a want list into one picture of the cards, to send
+    /metagame       win rates of the archetypes in MTGO Challenges
 
 Usage:
     python tcg_tools.py                    # opens the page in the browser
     python tcg_tools.py --port 9000 --no-browser
+    python tcg_tools.py --build-site _site # the website (GitHub Pages): every page but
+                                           # Store search, with the metagame data as files
 
 The program starts a local server (reachable only from this machine) that
 serves the pages and runs the store searches. A browser alone cannot read the
@@ -25,12 +28,14 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urljoin, urlsplit
@@ -393,6 +398,19 @@ def day_range(start: date, end: date) -> list[str]:
     return [(start + timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
 
 
+def replace_file(tmp: Path, path: Path) -> None:
+    """os.replace, tried again for a few seconds: on Windows another program (an antivirus,
+    a file indexer) can hold the file for a moment, and the replace is then denied."""
+    for attempt in range(10):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.25 * (attempt + 1))
+
+
 def period_bounds(days: int) -> tuple[date, date]:
     """The last `days` days, ending today (local date)."""
     end = date.today()
@@ -416,7 +434,7 @@ class MetagameCache:
         METAGAME_DIR.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        os.replace(tmp, self.path)  # never leaves a half-written file behind
+        replace_file(tmp, self.path)  # never leaves a half-written file behind
 
     @property
     def fetched_days(self) -> dict[str, str]:
@@ -496,6 +514,22 @@ class MetagameCache:
             "latest_fetched": max(fetched) if fetched else None,
             "latest_checked_at": self.fetched_days.get(max(fetched)) if fetched else None,
         }
+
+    def merge(self, other: dict) -> None:
+        """Add the data of another copy of this file; for each day, the copy fetched last wins."""
+        mine, theirs = self.fetched_days, other.get("fetched_days") or {}
+        their_matches = other.get("matches") or {}
+        for key, event in (other.get("events") or {}).items():
+            day = event.get("date", "")
+            if key not in self.data["events"] or theirs.get(day, "") > mine.get(day, ""):
+                self.data["events"][key] = event
+                if key in their_matches:
+                    self.data["matches"][key] = their_matches[key]
+        for day, when in theirs.items():
+            if when > mine.get(day, ""):
+                mine[day] = when
+        for key, deck in (other.get("decklists") or {}).items():
+            self.data["decklists"].setdefault(key, deck)
 
 
 videre = VidereClient()
@@ -596,6 +630,7 @@ class MetagameDownload:
         self._stop = threading.Event()
         self.state: dict = {"status": "idle"}
         self._log_seq = 0
+        self.echo = False  # also print the log (when building the website)
 
     def snapshot(self, since: int = 0) -> dict:
         with self._lock:
@@ -613,6 +648,8 @@ class MetagameDownload:
             log = self.state.setdefault("log", [])
             log.append({"n": self._log_seq, "text": text, "kind": kind})
             del log[:-300]
+        if self.echo:
+            print(f"  {text}", flush=True)
 
     def start(self, fmt: str, days: int, check_only: bool) -> bool:
         with self._lock:
@@ -626,6 +663,14 @@ class MetagameDownload:
 
     def stop(self) -> None:
         self._stop.set()
+
+    def run_now(self, fmt: str, days: int) -> None:
+        """Download a format's missing days in this thread, printing the log (for --build-site)."""
+        self._stop.clear()
+        self.state = {"status": "running", "format": fmt, "days": days, "done": 0, "total": 0,
+                      "step": "", "log": [], "error": None}
+        self.echo = True
+        self._download(fmt, days, False)
 
     def _run(self, fmt: str, days: int, check_only: bool) -> None:
         try:
@@ -770,7 +815,11 @@ def fetch_decklist(fmt: str, event_id: int, deck_id: int | None, player: str) ->
     """A decklist from the cache, or fetched with the rest of its event's decklists."""
     cache = metagame_cache(fmt)
     with metagame_lock:
-        stored = cache.data["decklists"].get(str(deck_id)) if deck_id else None
+        if deck_id:
+            stored = cache.data["decklists"].get(str(deck_id))
+        else:  # no deck id: the player's list in that event, if its decklists were downloaded
+            stored = next((d for d in cache.data["decklists"].values()
+                           if d.get("event_id") == event_id and d.get("player") == player), None)
     if stored:
         return stored
     rows = videre.fetch_all(f"/decks/{fmt_path(fmt)}", {"event_id": event_id})
@@ -807,6 +856,7 @@ metagame_download = MetagameDownload()
 # ---- Card types (Scryfall), to group decklists like MTGGoldfish ---------------------
 
 SCRYFALL_COLLECTION = "https://api.scryfall.com/cards/collection"
+SCRYFALL_NAMED = "https://api.scryfall.com/cards/named"
 SCRYFALL_BATCH = 75  # Scryfall's maximum per request
 SCRYFALL_DELAY = 0.1  # Scryfall asks for 50-100 ms between requests
 CARDS_PATH = Path(__file__).resolve().parent / "data" / "cards.json"
@@ -873,7 +923,23 @@ def _save_cards() -> None:
     CARDS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = CARDS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(cards_cache, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
-    os.replace(tmp, CARDS_PATH)
+    replace_file(tmp, CARDS_PATH)
+
+
+def merge_cards(other: dict) -> None:
+    """Add the entries of another copy of data/cards.json that are better than ours."""
+    def good(entry: dict | None) -> bool:
+        return bool(entry) and "not_found" not in entry and entry.get("v") == CARD_INFO_VERSION
+
+    with cards_lock:
+        _load_cards()
+        changed = False
+        for name, entry in other.items():
+            if isinstance(entry, dict) and (name not in cards_cache or (good(entry) and not good(cards_cache[name]))):
+                cards_cache[name] = entry
+                changed = True
+        if changed:
+            _save_cards()
 
 
 def card_info(names: list[str]) -> dict[str, dict]:
@@ -888,12 +954,14 @@ def card_info(names: list[str]) -> dict[str, dict]:
         })
         session = _scryfall_session()
         full_art: list[str] = []  # names whose default printing is full art
+        not_found: list[str] = []
         for i in range(0, len(missing), SCRYFALL_BATCH):
             batch = missing[i:i + SCRYFALL_BATCH]
             if i:
                 time.sleep(SCRYFALL_DELAY)
-            # Scryfall finds split cards ("Fire // Ice", "Fire/Ice") only by the front name.
-            asked = {n: re.split(r"\s*/+\s*", n)[0] for n in batch}
+            # Scryfall finds split cards ("Fire // Ice", "Fire/Ice") only by the front name,
+            # and names with quotes only with straight ones ("Ach! Hans, Run!").
+            asked = {n: re.split(r"\s*/+\s*", _straight(n))[0] for n in batch}
             identifiers = [
                 {"set": BASIC_PRINTS[a][0], "collector_number": BASIC_PRINTS[a][1]} if a in BASIC_PRINTS else {"name": a}
                 for a in asked.values()
@@ -914,10 +982,14 @@ def card_info(names: list[str]) -> dict[str, dict]:
                         cards_cache[name] = _card_entry(card)
                         if card.get("full_art") and name not in BASIC_PRINTS:
                             full_art.append(name)
-            # Not found (a brand-new card, say): noted for today, asked again from tomorrow.
             for names_left in wanted.values():
-                for name in names_left:
-                    cards_cache[name] = {"type": "", "group": "Other", "cost": "", "mv": 0, "not_found": today}
+                not_found.extend(names_left)
+        for name in not_found:
+            card = _find_card(session, name)
+            if card:
+                cards_cache[name] = _card_entry(card)
+            else:  # not found (a brand-new card, say): noted for today, asked again from tomorrow
+                cards_cache[name] = {"type": "", "group": "Other", "cost": "", "mv": 0, "not_found": today}
         if full_art:
             _use_regular_art(session, full_art)
         if missing:
@@ -927,6 +999,49 @@ def card_info(names: list[str]) -> dict[str, dict]:
 
 SCRYFALL_SEARCH = "https://api.scryfall.com/cards/search"
 REGULAR_ART_BATCH = 15  # card names per search
+QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"', "\u2033": '"',
+                        "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'", "\u2032": "'"})
+
+
+def _straight(name: str) -> str:
+    """Curly quotes as straight ones, as Scryfall writes card names."""
+    return name.translate(QUOTES)
+
+
+def _loose(name: str) -> str:
+    """A card name for comparing: no accents, straight quotes, no Arena "A-" prefix, any case."""
+    name = unicodedata.normalize("NFKD", _straight(name).strip())
+    name = "".join(ch for ch in name if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", re.sub(r"^A-", "", name)).casefold()
+
+
+def _find_card(session: requests.Session, name: str) -> dict | None:
+    """A card the name lookup did not find, or None.
+
+    Covers names written without accents ("Lorien Revealed"), Arena's rebalanced cards
+    ("A-Minsc & Boo, Timeless Heroes"), MTGO's other names (Through the Omenpaths:
+    "Wonderweave Aerialist" is "Skyward Spider") and other languages ("Minsc & Boo, Heróis
+    Atemporais"): Scryfall's fuzzy search, then the exact name in any language. An answer
+    counts only when one of the card's names is the one asked, accents and quotes aside.
+    """
+    asked = re.sub(r"^A-", "", re.split(r"\s*/+\s*", _straight(name))[0].strip())
+    want = _loose(asked)
+
+    def same(card: dict) -> bool:
+        names = [card.get("name", ""), card.get("printed_name", "")] + card.get("name", "").split(" // ")
+        names += [f.get(k, "") for f in card.get("card_faces") or [] for k in ("name", "printed_name")]
+        return card.get("object") == "card" and any(n and _loose(n) == want for n in names)
+
+    time.sleep(SCRYFALL_DELAY)
+    resp = session.get(SCRYFALL_NAMED, params={"fuzzy": asked}, timeout=30)
+    if resp.ok and same(resp.json()):
+        return resp.json()
+    if '"' in asked:  # cannot go inside the exact-name search
+        return None
+    time.sleep(SCRYFALL_DELAY)
+    resp = session.get(SCRYFALL_SEARCH, timeout=30,
+                       params={"q": f'!"{asked}" lang:any', "include_multilingual": "true"})
+    return next((c for c in resp.json().get("data", []) if same(c)), None) if resp.ok else None
 
 
 def _use_regular_art(session: requests.Session, names: list[str]) -> None:
@@ -1045,22 +1160,39 @@ SHARED_CSS = r'''
 '''
 
 APP_NAME = "TCG Tools"
-NAV_LINKS = [("/store-search", "Store search"), ("/showcase", "Showcase"), ("/metagame", "Metagame")]
+NAV_LINKS = [("/store-search", "Store search"), ("/want-list", "Want list image"), ("/metagame", "Metagame")]
+ACTIVE_LINK = ' class="active"'
+# The website (GitHub Pages) has the same pages as files. Links between them are relative,
+# because the site lives in a folder (https://user.github.io/tcg-tools/).
+SITE_FILES = {"/": "./", "/store-search": "store-search.html", "/want-list": "want-list.html",
+              "/metagame": "metagame.html"}
+# Card pictures seen once stay on the computer (see SERVICE_WORKER).
+SW_REGISTER = ("<script>if ('serviceWorker' in navigator) "
+               "navigator.serviceWorker.register('sw.js').catch(() => {});</script>\n")
 
 
-def render_page(html: str, path: str) -> str:
+def render_page(html: str, path: str, static: bool = False) -> str:
     """Fill in the shared style and the top menu, marking the current page.
 
     The app name is added to the end of every page title ("Card search | TCG Tools").
+    static: the website's copy, with links between files and the metagame reading files.
     """
+    def href(p: str) -> str:
+        return SITE_FILES[p] if static else p
+
     links = "".join(
-        f'<a href="{href}"{" class=\"active\"" if href == path else ""}>{label}</a>' for href, label in NAV_LINKS
+        f'<a href="{href(p)}"{ACTIVE_LINK if p == path else ""}>{label}</a>' for p, label in NAV_LINKS
     )
-    nav = f'<header class="topbar"><a class="brand" href="/">{APP_NAME}</a><nav>{links}</nav></header>'
+    nav = f'<header class="topbar"><a class="brand" href="{href("/")}">{APP_NAME}</a><nav>{links}</nav></header>'
+    if static:
+        for p in SITE_FILES:
+            html = html.replace(f'href="{p}"', f'href="{href(p)}"')
+        html = html.replace("const STATIC = false;", "const STATIC = true;")
     return (
         html.replace("/*SHARED_CSS*/", SHARED_CSS)
         .replace("<!--NAV-->", nav)
         .replace("</title>", f" | {APP_NAME}</title>", 1)
+        .replace("</body>", SW_REGISTER + "</body>", 1)
     )
 
 
@@ -1090,9 +1222,9 @@ HOME_PAGE = r'''<!DOCTYPE html>
       <h2>Store search</h2>
       <p>Search the price and stock of a card list across online stores, and compare with the Liga minimum.</p>
     </a>
-    <a class="tool" href="/showcase">
-      <h2>Showcase</h2>
-      <p>Build one image with the pictures and quantities of a card list, ready to share as a want list.</p>
+    <a class="tool" href="/want-list">
+      <h2>Want list image</h2>
+      <p>Paste the cards you are looking for and get one picture of them, with how many of each, ready to send on WhatsApp instead of a list in text.</p>
     </a>
     <a class="tool" href="/metagame">
       <h2>Metagame</h2>
@@ -1447,14 +1579,14 @@ document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("cl
 '''
 
 
-# Showcase: builds one image with the pictures of a Magic card list (from
-# Scryfall, which allows browser access) and the quantity of each card.
-SHOWCASE_PAGE = r'''<!DOCTYPE html>
+# Want list image: turns a want list into one picture of the cards (from Scryfall,
+# which allows browser access) with the quantity of each, to send instead of a text list.
+WANT_LIST_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Card showcase</title>
+<title>Want list image</title>
 <style>
 /*SHARED_CSS*/
   main { max-width: 1280px; }
@@ -1462,6 +1594,7 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
   .bar label { margin-bottom: 4px; }
   textarea { min-height: 180px; }
   #status { margin: 12px 0 0; color: var(--muted); }
+  .lede { color: var(--muted); margin: -6px 0 16px; }
   .frame { overflow: auto; }
   #out { display: block; max-width: 100%; height: auto; }
 </style>
@@ -1469,7 +1602,8 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
 <body>
 <!--NAV-->
 <main>
-  <h1>Card showcase</h1>
+  <h1>Want list image</h1>
+  <p class="lede">Paste the cards you are looking for and get one picture of them, with how many of each, ready to send on WhatsApp or anywhere else instead of a list in text.</p>
   <section class="panel">
     <label for="list">List <span class="hint">one card per line, quantity first (e.g. "4 Counterspell"); Magic only, English names</span></label>
     <textarea id="list" spellcheck="false">1 Demolition Field
@@ -1515,32 +1649,86 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
     return out;
   }
 
-  const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-  const ident = (e) => e.set && e.num ? { set: e.set, collector_number: e.num } : e.set ? { name: e.name, set: e.set } : { name: e.name };
+  // Curly quotes as straight ones, as Scryfall writes card names ("Ach! Hans, Run!").
+  const straight = (s) => s.replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"').replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'");
+  const norm = (s) => straight(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  // Scryfall finds split cards ("Fire // Ice", "Fire/Ice") only by the front name.
+  const front = (name) => straight(name).split(/\s*\/+\s*/)[0].trim();
+  const ident = (e) => e.set && e.num ? { set: e.set, collector_number: e.num } : e.set ? { name: front(e.name), set: e.set } : { name: front(e.name) };
   const matches = (c, e) => e.set && e.num
     ? c.set === e.set && String(c.collector_number).toLowerCase() === e.num.toLowerCase()
-    : [c.name, ...c.name.split(" // ")].some((n) => norm(n) === norm(e.name));
+    : [c.name, ...c.name.split(" // ")].some((n) => norm(n) === norm(e.name) || norm(n) === norm(front(e.name)));
+
+  const imgUrl = (c) => { const u = c.image_uris || (c.card_faces && c.card_faces[0].image_uris); return u ? (u.large || u.normal) : null; };
+
+  // Cards found before are kept in this browser (the address of their picture), so the
+  // same card is not asked to Scryfall again. An entry is asked again after 30 days.
+  const CARDS_KEY = "wantlist.cards", MAX_AGE = 30 * 864e5;
+  const readCards = () => { try { return JSON.parse(localStorage.getItem(CARDS_KEY)) || {}; } catch { return {}; } };
+  const saveCards = (c) => { try { localStorage.setItem(CARDS_KEY, JSON.stringify(c)); } catch {} };
+  const cardKey = (e) => e.set && e.num ? `${e.set}#${e.num.toLowerCase()}` : `${norm(e.name)}#${e.set || ""}`;
 
   async function fetchCards(entries) {
-    for (let i = 0; i < entries.length; i += 75) {
-      const chunk = entries.slice(i, i + 75);
-      statusEl.textContent = `Searching Scryfall (${Math.min(i + 75, entries.length)}/${entries.length})…`;
+    const saved = readCards(), now = Date.now();
+    const ask = new Map(); // card key -> the lines that want that card
+    for (const e of entries) {
+      const k = cardKey(e), c = saved[k];
+      if (c && c.img && now - c.t < MAX_AGE) e.card = c;
+      else ask.set(k, [...(ask.get(k) || []), e]);
+    }
+    const keys = [...ask.keys()];
+    for (let i = 0; i < keys.length; i += 75) {
+      const chunk = keys.slice(i, i + 75);
+      statusEl.textContent = `Searching Scryfall (${Math.min(i + 75, keys.length)}/${keys.length})…`;
       const res = await fetch("https://api.scryfall.com/cards/collection", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ identifiers: chunk.map(ident) }),
+        body: JSON.stringify({ identifiers: chunk.map((k) => ident(ask.get(k)[0])) }),
       });
       if (!res.ok) throw new Error(`Scryfall answered with error ${res.status}`);
       const pool = [...((await res.json()).data || [])];
-      for (const e of chunk) {
-        const k = pool.findIndex((c) => matches(c, e));
-        if (k >= 0) { e.card = pool[k]; pool.splice(k, 1); }
+      for (const k of chunk) {
+        const j = pool.findIndex((c) => matches(c, ask.get(k)[0]));
+        if (j < 0) continue;
+        const card = { img: imgUrl(pool[j]), t: now };
+        pool.splice(j, 1);
+        if (card.img) saved[k] = card;
+        for (const e of ask.get(k)) e.card = card;
       }
-      if (i + 75 < entries.length) await new Promise((r) => setTimeout(r, 120));
+      if (i + 75 < keys.length) await new Promise((r) => setTimeout(r, 120));
     }
+    // Names the list lookup does not know, one by one.
+    const left = keys.filter((k) => !ask.get(k)[0].card);
+    for (const [n, k] of left.entries()) {
+      statusEl.textContent = `Searching Scryfall for names written another way (${n + 1}/${left.length})…`;
+      const c = await findCard(ask.get(k)[0]);
+      if (!c) continue;
+      const card = { img: imgUrl(c), t: now };
+      if (card.img) saved[k] = card;
+      for (const e of ask.get(k)) e.card = card;
+    }
+    if (keys.length) saveCards(saved);
   }
 
-  const imgUrl = (c) => { const u = c.image_uris || (c.card_faces && c.card_faces[0].image_uris); return u ? (u.large || u.normal) : null; };
+  // Written without accents ("Lorien Revealed"), Arena's rebalanced cards ("A-Minsc & Boo,
+  // Timeless Heroes"), other languages ("Minsc & Boo, Heróis Atemporais"): Scryfall's fuzzy
+  // search, then the exact name in any language. An answer counts only when one of the
+  // card's names is the one asked, accents and quotes aside.
+  async function findCard(e) {
+    const asked = front(e.name).replace(/^A-/, "");
+    const want = norm(asked);
+    const same = (c) => c && c.object === "card" && [c.name, c.printed_name, ...c.name.split(" // "),
+      ...(c.card_faces || []).flatMap((f) => [f.name, f.printed_name])].some((n) => n && norm(n).replace(/^a-/, "") === want);
+    const get = async (url) => {
+      await new Promise((r) => setTimeout(r, 120));
+      try { const r = await fetch(url, { headers: { Accept: "application/json" } }); return r.ok ? await r.json() : null; } catch { return null; }
+    };
+    const fuzzy = await get("https://api.scryfall.com/cards/named?fuzzy=" + encodeURIComponent(asked));
+    if (same(fuzzy)) return fuzzy;
+    if (asked.includes('"')) return null; // cannot go inside the exact-name search
+    const found = await get("https://api.scryfall.com/cards/search?include_multilingual=true&q=" + encodeURIComponent(`!"${asked}" lang:any`));
+    return ((found && found.data) || []).find(same) || null;
+  }
   const load = (url) => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = ko; i.src = url; });
 
   // White box with the quantity in black, centered on the card's left edge.
@@ -1592,7 +1780,7 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
       statusEl.textContent = "Loading images…";
       const items = [], missing = [];
       for (const e of entries) {
-        const url = e.card && imgUrl(e.card);
+        const url = e.card && e.card.img;
         if (!url) { missing.push(e.raw); continue; }
         try { items.push({ img: await load(url), qty: e.qty }); } catch { missing.push(e.raw); }
       }
@@ -1641,10 +1829,10 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
     try {
       const { blob, ext } = await finalBlob();
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = "cards." + ext;
+      a.href = URL.createObjectURL(blob); a.download = "want-list." + ext;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      statusEl.textContent = `${prev} File downloaded: cards.${ext}, ${fmtMB(blob.size)}.`;
+      statusEl.textContent = `${prev} File downloaded: want-list.${ext}, ${fmtMB(blob.size)}.`;
     } catch (err) {
       statusEl.textContent = `Could not build the file: ${err.message || err}.`;
     } finally {
@@ -1832,7 +2020,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
     </div>
     <div>
       <h3>Where the data comes from</h3>
-      <p>Round-by-round matches and decklists: the <a href="https://api.videreproject.com" target="_blank" rel="noopener">Videre Project public API</a>, which reads results straight from the MTGO client. Archetype names: Videre's <code>deck_name</code> field. Card types and mana costs: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Downloads are kept in the program's <code>data</code> folder.</p>
+      <p>Round-by-round matches and decklists: the <a href="https://api.videreproject.com" target="_blank" rel="noopener">Videre Project public API</a>, which reads results straight from the MTGO client. Archetype names: Videre's <code>deck_name</code> field. Card types and mana costs: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. <span id="kept">Downloads are kept in the program's <code>data</code> folder.</span></p>
     </div>
     <div>
       <h3>Disclaimer</h3>
@@ -1849,6 +2037,8 @@ const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Dates are always shown as year-month-day: "2025-12-25".
 const fmtDate = (iso) => String(iso).slice(0, 10);
+// The website (GitHub Pages) has no program behind it: it reads files remade every day.
+const STATIC = false;
 
 function wilson(w, n) {
   if (!n) return [0, 1];
@@ -2221,6 +2411,8 @@ document.addEventListener('toggle', (ev) => {
 // ---- decklist, grouped by card type like MTGGoldfish ---------------------------------
 const GROUP_ORDER = ['Creatures', 'Planeswalkers', 'Battles', 'Sorceries', 'Instants', 'Artifacts', 'Enchantments', 'Lands', 'Other'];
 const count = (arr) => arr.reduce((s, c) => s + c[0], 0);
+// The picture of a card: from Scryfall on the website, from the program's folder locally.
+const cardPic = (c) => (STATIC ? c.img || '' : c.id ? `/card-image/${c.id}.jpg` : '');
 
 // Mana symbols from Scryfall's icons: {W/U} is WU.svg, {2/W} 2W.svg, {G/P} GP.svg.
 function manaHtml(cost) {
@@ -2238,7 +2430,7 @@ function groupedDeck(L) {
     for (const [q, n] of arr) m.set(n, (m.get(n) || 0) + q);
     return [...m].map(([n, q]) => [q, n]).sort((a, b) => info(a[1]).mv - info(b[1]).mv || a[1].localeCompare(b[1]));
   };
-  const rows = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span class="nm"${info(n).id ? ` data-img="/card-image/${info(n).id}.jpg"` : ''}>${esc(n)}</span><span class="cost">${manaHtml(info(n).cost)}</span></li>`).join('')}</ul>`;
+  const rows = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span class="nm"${cardPic(info(n)) ? ` data-img="${esc(cardPic(info(n)))}"` : ''}>${esc(n)}</span><span class="cost">${manaHtml(info(n).cost)}</span></li>`).join('')}</ul>`;
   const main = merge(L.main), side = merge(L.side);
   const groups = GROUP_ORDER.map((g) => [g, main.filter((c) => info(c[1]).group === g)]).filter(([, cs]) => cs.length);
   return `<div class="deck">
@@ -2303,9 +2495,15 @@ async function showDecklist(o, d) {
   if (!decklists.has(key)) {
     box.innerHTML = header + '<p class="small">Loading decklist…</p>';
     try {
-      const params = new URLSearchParams({ format: D.format, event_id: e[0], deck_id: d[6] ?? '', player: d[2] });
-      const r = await (await fetch('/api/metagame/decklist?' + params)).json();
-      decklists.set(key, r.decklist ? { ...r.decklist, cards: r.cards } : { error: r.error || 'Decklist not found.' });
+      if (STATIC) {
+        // The website keeps each archetype's sample decklist in the period's file.
+        const L = D.samples && D.samples[`${e[0]}|${d[6] ?? ''}|${d[2]}`];
+        decklists.set(key, L ? { ...L, cards: D.cards } : { error: 'this decklist was not saved' });
+      } else {
+        const params = new URLSearchParams({ format: D.format, event_id: e[0], deck_id: d[6] ?? '', player: d[2] });
+        const r = await (await fetch('/api/metagame/decklist?' + params)).json();
+        decklists.set(key, r.decklist ? { ...r.decklist, cards: r.cards } : { error: r.error || 'Decklist not found.' });
+      }
     } catch (err) {
       decklists.set(key, { error: err.message });
     }
@@ -2345,7 +2543,7 @@ function render() {
     const cov = D.coverage;
     $('#view').innerHTML = cov.fetched
       ? `<p class="empty-state">No ${esc(D.format)} Challenges in the downloaded days of this period.</p>`
-      : `<p class="empty-state">Nothing downloaded yet for ${esc(D.format)} in this period. Use the download button above.</p>`;
+      : `<p class="empty-state">Nothing downloaded yet for ${esc(D.format)} in this period.${STATIC ? '' : ' Use the download button above.'}</p>`;
     return;
   }
   compute();
@@ -2358,6 +2556,11 @@ function render() {
 function renderCoverage() {
   const running = job && job.status === 'running';
   if (!D) return;
+  if (STATIC) {
+    const n = D.events.length, up = D.updated ? ` · updated ${esc(D.updated.replace('T', ' ').slice(0, 16))} UTC` : '';
+    $('#coverage').innerHTML = `<b>${esc(D.format)}</b>, ${fmtDate(D.window.from)} to ${fmtDate(D.window.to)}: <b>${n}</b> Challenge${n === 1 ? '' : 's'}${up}. New Challenges are added every day.`;
+    return;
+  }
   const cov = D.coverage;
   const missing = cov.missing.length;
   let text = `<b>${esc(D.format)}</b>, ${fmtDate(cov.from)} to ${fmtDate(cov.to)}: <b>${cov.fetched} of ${cov.days}</b> days downloaded`;
@@ -2375,7 +2578,9 @@ let loadSeq = 0;
 async function loadData() {
   const seq = ++loadSeq;
   try {
-    const r = await fetch(`/api/metagame/data?format=${encodeURIComponent(S.format)}&days=${S.days}`);
+    const r = await fetch(STATIC ? `data/${encodeURIComponent(S.format.toLowerCase())}-${S.days}.json`
+      : `/api/metagame/data?format=${encodeURIComponent(S.format)}&days=${S.days}`);
+    if (STATIC && !r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     if (seq !== loadSeq) return; // a newer request replaced this one
     if (d.error) throw new Error(d.error);
@@ -2465,7 +2670,8 @@ addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0 }); })
 
 (async () => {
   try {
-    const f = await (await fetch('/api/metagame/formats')).json();
+    if (STATIC) $('#kept').textContent = 'The website adds the new Challenges once a day.';
+    const f = await (await fetch(STATIC ? 'data/formats.json' : '/api/metagame/formats')).json();
     if (!f.formats.includes(S.format)) S.format = f.formats.includes('Pauper') ? 'Pauper' : f.formats[0];
     $('#format').innerHTML = f.formats.map((x) => `<option value="${esc(x)}"${x === S.format ? ' selected' : ''}>${esc(x)}${f.downloaded.includes(x) ? '' : ' (not downloaded)'}</option>`).join('');
   } catch (err) {
@@ -2474,6 +2680,7 @@ addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0 }); })
   }
   render();
   await loadData();
+  if (STATIC) return;
   // A download may be running already (for example, after reloading the page).
   const state = await (await fetch('/api/metagame/progress')).json();
   if (state.status === 'running') { showJob(state); poll(); }
@@ -2483,6 +2690,92 @@ addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0 }); })
 </body>
 </html>
 '''
+
+# The website's Store search: it has to visit the stores' pages itself, which a browser
+# cannot do (CORS) and GitHub Pages has no program to do it, so it explains how to run
+# the program. REPO_URL is filled in when the site is built.
+SEARCH_SITE_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store search</title>
+<style>
+/*SHARED_CSS*/
+  main { max-width: 820px; }
+  .panel p { margin: 0 0 12px; }
+  ol { margin: 0 0 12px; padding-left: 22px; }
+  ol li { margin: 0 0 10px; }
+  pre { background: var(--field); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 8px 0 0; overflow-x: auto;
+        font: 14px/1.5 ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>Store search</h1>
+  <section class="panel">
+    <p>Store search looks up the price and stock of a card list across online stores, and compares it with the Liga minimum.</p>
+    <p>It has to open the stores' pages itself, which a website cannot do, so <b>it only works in the program on your computer</b>. The program also has the Want list image and the Metagame.</p>
+  </section>
+  <section class="panel">
+    <h2>Run the program on your computer</h2>
+    <ol>
+      <li>Install <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python</a> 3.12 or newer. On Windows, tick "Add python.exe to PATH" in the installer.</li>
+      <li>Download the program, <a href="REPO_URL/archive/refs/heads/main.zip">tcg-tools (ZIP)</a>, and extract it.</li>
+      <li>Open a terminal in the extracted folder and run:
+        <pre>pip install -r requirements.txt
+python tcg_tools.py</pre></li>
+      <li>The program opens in your browser. To quit, close the terminal window.</li>
+    </ol>
+    <p class="hint">Source code: <a href="REPO_URL" target="_blank" rel="noopener">REPO_URL</a></p>
+  </section>
+</main>
+</body>
+</html>
+'''
+
+# Keeps Scryfall's card pictures and mana symbols on the visitor's computer, so a card
+# seen once is not downloaded again (the browser's own cache may drop it sooner).
+SERVICE_WORKER = r'''// Card pictures and mana symbols from Scryfall, kept on this computer.
+const CACHE = 'scryfall-v1';
+const HOSTS = ['cards.scryfall.io', 'svgs.scryfall.io'];
+const MAX_ENTRIES = 3000; // about 300 MB of card pictures at most
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (ev) => ev.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (ev) => {
+  const req = ev.request;
+  if (req.method !== 'GET' || !HOSTS.includes(new URL(req.url).hostname)) return;
+  ev.respondWith(fromCache(req));
+});
+
+async function fromCache(req) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  let resp;
+  try {
+    // Scryfall allows CORS: a CORS answer can be kept, and serves both <img> and canvas use.
+    resp = await fetch(req.url, { mode: 'cors', credentials: 'omit' });
+  } catch {
+    return fetch(req);
+  }
+  if (resp.ok) {
+    await cache.put(req.url, resp.clone());
+    if (Math.random() < 0.05) trim(cache);
+  }
+  return resp;
+}
+
+async function trim(cache) {
+  const keys = await cache.keys(); // oldest first
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(k);
+}
+'''
+
+PAGES = {"/": HOME_PAGE, "/store-search": SEARCH_PAGE, "/want-list": WANT_LIST_PAGE, "/metagame": METAGAME_PAGE}
+PAGE_ALIASES = {"/index.html": "/", "/showcase": "/want-list"}  # older addresses still work
 
 # =============================================================================
 # Local server
@@ -2506,11 +2799,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parts = urlsplit(self.path)
         path, query = parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}
-        pages = {"/": HOME_PAGE, "/index.html": HOME_PAGE, "/store-search": SEARCH_PAGE,
-                 "/showcase": SHOWCASE_PAGE, "/metagame": METAGAME_PAGE}
-        if path in pages:
-            html = render_page(pages[path], path)
+        path = PAGE_ALIASES.get(path, path)
+        if path in PAGES:
+            html = render_page(PAGES[path], path)
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
+        elif path == "/sw.js":
+            self._respond(200, SERVICE_WORKER.encode("utf-8"), "text/javascript; charset=utf-8")
         elif path.startswith("/api/metagame/"):
             self._metagame_get(path.removeprefix("/api/metagame/"), query)
         elif path.startswith("/card-image/"):
@@ -2655,13 +2949,144 @@ class ExclusiveServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+# =============================================================================
+# Website (GitHub Pages)
+# =============================================================================
+# `python tcg_tools.py --build-site _site` downloads what is new for every format, then
+# writes the pages and the metagame data as plain files. A GitHub workflow runs it every
+# day (.github/workflows/metagame.yml).
+
+def repo_url() -> str:
+    """The GitHub address of this program's repository, for the website's links."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")  # set by GitHub Actions
+    if not repo:
+        try:
+            remote = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True,
+                                    cwd=Path(__file__).resolve().parent, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            remote = ""
+        m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", remote)
+        repo = m.group(1) if m else ""
+    return f"https://github.com/{repo}" if repo else "https://github.com"
+
+
+def best_runs(data: dict) -> list[list]:
+    """Each archetype's sample decklist: its best run in the period, picked as the page does."""
+    best: dict[int, tuple] = {}
+    for d in data["decks"]:  # in the page's order: of equal runs, the first wins
+        score = (d[3] - d[4] + d[5] * 0.5, d[0])
+        if d[1] not in best or score > best[d[1]][0]:
+            best[d[1]] = (score, d)
+    return [d for _, d in best.values()]
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def merge_saved_data(folder: Path) -> None:
+    """Add the data saved in another copy of the data folder (the website's last run)."""
+    for path in sorted((folder / "metagame").glob("*.json")):
+        try:
+            other = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not other.get("format"):
+            continue
+        cache = metagame_cache(other["format"])
+        with metagame_lock:
+            cache.merge(other)
+            cache.save()
+        print(f"Added the saved data of {other['format']} from {path}.", flush=True)
+    cards = folder / "cards.json"
+    if cards.exists():
+        try:
+            merge_cards(json.loads(cards.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+
+def build_site(out: Path, update: bool = True) -> int:
+    """Write the website to `out`; with update, download what is new for every format first."""
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    formats = videre.formats()
+    problems: list[str] = []
+    if update:
+        for fmt in formats:
+            print(f"{fmt}: downloading what is new", flush=True)
+            try:
+                metagame_download.run_now(fmt, MAX_PERIOD_DAYS)
+            except Exception as e:  # keep the other formats and what was downloaded
+                problems.append(f"{fmt}: {e}")
+                print(f"  Error: {e}", flush=True)
+
+    data_dir = out / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    shown = []
+    for fmt in formats:
+        cache = metagame_cache(fmt)
+        if not cache.data["events"]:
+            continue
+        shown.append(fmt)
+        for days in PERIOD_OPTIONS:
+            start, end = period_bounds(days)
+            with metagame_lock:
+                data = build_metagame(cache, start, end)
+            samples = {}
+            for d in best_runs(data):
+                event_id = data["events"][d[0]][0]
+                try:
+                    deck = fetch_decklist(fmt, event_id, d[6], d[2])
+                except RuntimeError as e:
+                    problems.append(f"{fmt}: decklist of {d[2]} in event {event_id}: {e}")
+                    deck = None
+                if deck:
+                    key = f"{event_id}|{'' if d[6] is None else d[6]}|{d[2]}"
+                    samples[key] = {"main": deck["main"], "side": deck["side"]}
+            names = sorted({n for s in samples.values() for _, n in s["main"] + s["side"]})
+            try:
+                info = card_info(names)
+            except (requests.RequestException, ValueError) as e:
+                problems.append(f"{fmt}: card types from Scryfall: {e}")
+                info = {}
+            data["samples"] = samples
+            data["cards"] = {n: {k: c[k] for k in ("group", "cost", "mv", "img") if k in c} for n, c in info.items()}
+            data["updated"] = stamp
+            _write_json(data_dir / f"{fmt.lower()}-{days}.json", data)
+        print(f"{fmt}: website data written", flush=True)
+    _write_json(data_dir / "formats.json", {"formats": shown, "downloaded": shown, "updated": stamp})
+
+    site_pages = {**PAGES, "/store-search": SEARCH_SITE_PAGE.replace("REPO_URL", repo_url())}
+    for page, html in site_pages.items():
+        name = "index.html" if page == "/" else SITE_FILES[page]
+        (out / name).write_text(render_page(html, page, static=True), encoding="utf-8")
+    (out / "sw.js").write_text(SERVICE_WORKER, encoding="utf-8")
+    (out / ".nojekyll").write_text("", encoding="utf-8")  # plain files, no Jekyll
+
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    print(f"Website written to {out} ({size / 1e6:.1f} MB), formats: {', '.join(shown) or 'none'}.", flush=True)
+    for p in problems:
+        print(f"Problem: {p}", flush=True)
+    return 0
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Card search page")
+    parser = argparse.ArgumentParser(description=f"{APP_NAME}: the program, or the website's files")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--build-site", metavar="DIR",
+                        help="download what is new for every format, then write the website to DIR")
+    parser.add_argument("--no-update", action="store_true",
+                        help="with --build-site: use only the data already saved")
+    parser.add_argument("--merge-from", metavar="DIR",
+                        help="with --build-site: first add the data saved in DIR (a copy of the data folder)")
     args = parser.parse_args()
+    if args.build_site:
+        if args.merge_from:
+            merge_saved_data(Path(args.merge_from))
+        sys.exit(build_site(Path(args.build_site), update=not args.no_update))
 
     url = f"http://localhost:{args.port}"
     try:

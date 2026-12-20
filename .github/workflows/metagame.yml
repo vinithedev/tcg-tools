@@ -1,0 +1,91 @@
+# Builds the website (Home, Want list image, Metagame; Store search only explains how to
+# run the program) and publishes it on GitHub Pages. Every day it adds the new MTGO
+# Challenges of every format from the Videre Project API.
+#
+# The metagame data of each run is kept in the Actions cache for the next one, so this
+# workflow never commits. The repository's own data/ folder (committed by hand) is merged
+# in too: for each day, the copy downloaded last wins.
+name: Metagame site
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # every day at 09:17 UTC (06:17 in Brasília): yesterday's Challenges are over
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+  push:
+    branches: [main]
+    paths:
+      - tcg_tools.py
+      - requirements.txt
+      - data/**
+      - .github/workflows/metagame.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metagame-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore the data of the last run
+        uses: actions/cache/restore@v6
+        with:
+          path: previous-data
+          key: site-data-${{ github.run_id }}
+          restore-keys: site-data-
+
+      - name: Download the new Challenges and build the website
+        run: python tcg_tools.py --build-site _site --merge-from previous-data
+
+      - name: Keep the data for the next run
+        if: always()
+        run: rm -rf previous-data && mkdir previous-data && cp -r data/. previous-data/
+
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: previous-data
+          key: site-data-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  # In a public repository, GitHub turns off a schedule after 60 days without activity.
+  # Enabling the workflow through the API starts the 60 days again, with no commit.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Restart GitHub's 60-day inactivity count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/metagame.yml/enable"
