@@ -2,6 +2,7 @@
 
 * Search card prices across online stores
 * Create want list display image
+* MTGO Challenge metagame (non-mirror win rates) for any format, from the Videre Project API
 
 ## Install
 

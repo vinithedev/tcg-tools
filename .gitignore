@@ -224,3 +224,6 @@ __marimo__/
 
 # Claude Code
 .claude/
+
+# Downloaded metagame data (local cache)
+data/

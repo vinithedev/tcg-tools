@@ -23,14 +23,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import threading
 import time
 import webbrowser
 from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup, Tag
@@ -300,6 +303,475 @@ def search_card(client: SiteClient, site: str, name: str) -> SearchResult:
 
 
 # =============================================================================
+# Challenge metagame (Videre Project API)
+# =============================================================================
+#
+# Match data comes from the Videre Project public API, which reads results from
+# the MTGO client. Downloads are kept per format in data/metagame/<format>.json
+# and only what is missing is fetched:
+#   - the most recent day already downloaded in the period is checked again,
+#     and anything new from it is added. So is any day that was downloaded
+#     before it was over (on that day or the next), since it may be incomplete;
+#   - then only the days not downloaded yet are fetched.
+# Decklists are fetched only when a deck page asks for one, and kept too.
+
+VIDERE_API = "https://api.videreproject.com"
+VIDERE_USER_AGENT = "tcg-tools/0.1 (+personal use)"
+VIDERE_DELAY = 0.2  # seconds between API requests
+VIDERE_PAGE_SIZE = 500  # the API's maximum
+VIDERE_FORMATS = ["Standard", "Modern", "Pioneer", "Vintage", "Legacy", "Pauper", "Premodern"]
+HIDDEN_FORMATS = {"Extended", "Classic"}  # formats the API has that are not offered
+METAGAME_DIR = Path(__file__).resolve().parent / "data" / "metagame"
+PERIOD_OPTIONS = [30, 60, 90]  # days; keep in step with the period buttons on the page
+MAX_PERIOD_DAYS = max(PERIOD_OPTIONS)  # older data is deleted before each download
+
+# Columns of a stored match row (compact lists keep the files small).
+M_ID, M_ROUND, M_PLAYER, M_OPPONENT, M_RESULT, M_RECORD, M_BYE, M_DECK, M_DECK_ID, M_OPP_DECK = range(10)
+RESULT_CODES = {"win": 1, "loss": 0}  # anything else (a draw) is 2
+
+
+class VidereClient:
+    """Small client for the Videre API: paginates, retries and spaces out requests."""
+
+    def __init__(self) -> None:
+        self.session = requests.Session()
+        self.session.headers["User-Agent"] = VIDERE_USER_AGENT
+        self._lock = threading.Lock()  # one request at a time, also across threads
+        self._last_request = 0.0
+        self._formats: list[str] | None = None
+
+    def _get(self, route: str, params: dict) -> dict:
+        url = f"{VIDERE_API}{route}"
+        with self._lock:
+            for attempt in range(1, 5):
+                wait = VIDERE_DELAY - (time.monotonic() - self._last_request)
+                if wait > 0:
+                    time.sleep(wait)
+                self._last_request = time.monotonic()
+                try:
+                    resp = self.session.get(url, params=params, timeout=60)
+                    if resp.ok:
+                        return resp.json()
+                    problem = f"HTTP {resp.status_code}"
+                except requests.RequestException as e:
+                    problem = str(e)
+                if attempt == 4:
+                    raise RuntimeError(f"The Videre API failed ({problem}) at {url}")
+                time.sleep(2 * attempt)
+        raise AssertionError("unreachable")
+
+    def fetch_all(self, route: str, params: dict) -> list[dict]:
+        rows: list[dict] = []
+        offset = 0
+        for _ in range(400):
+            body = self._get(route, {**params, "limit": VIDERE_PAGE_SIZE, "offset": offset})
+            rows.extend(body.get("data") or [])
+            meta = body.get("meta") or {}
+            if not meta.get("has_more"):
+                break
+            offset = meta["next_offset"]
+        return rows
+
+    def formats(self) -> list[str]:
+        """Formats the API knows, read from its OpenAPI document (fixed list as a fallback)."""
+        if self._formats is None:
+            try:
+                doc = self._get("/openapi.json", {})
+                params = doc["paths"]["/events/{format}"]["get"]["parameters"]
+                enum = next(p["schema"]["enum"] for p in params if p.get("name") == "format")
+                self._formats = [str(f) for f in enum if str(f) not in HIDDEN_FORMATS] or VIDERE_FORMATS
+            except (RuntimeError, KeyError, StopIteration, TypeError, ValueError):
+                return VIDERE_FORMATS
+        return self._formats
+
+
+def day_range(start: date, end: date) -> list[str]:
+    return [(start + timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
+
+
+def period_bounds(days: int) -> tuple[date, date]:
+    """The last `days` days, ending today (local date)."""
+    end = date.today()
+    return end - timedelta(days=days - 1), end
+
+
+class MetagameCache:
+    """Downloaded Challenge data of one format, saved in data/metagame/<format>.json."""
+
+    def __init__(self, fmt: str) -> None:
+        self.format = fmt
+        self.path = METAGAME_DIR / f"{fmt.lower()}.json"
+        self.data = {"format": fmt, "fetched_days": {}, "events": {}, "matches": {}, "decklists": {}}
+        if self.path.exists():
+            try:
+                self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                pass  # unreadable file: start over (it is only a cache)
+
+    def save(self) -> None:
+        METAGAME_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, self.path)  # never leaves a half-written file behind
+
+    @property
+    def fetched_days(self) -> dict[str, str]:
+        return self.data["fetched_days"]
+
+    def add_event(self, event: dict, matches: list[dict]) -> int:
+        """Store an event and its matches; returns how many match rows are new."""
+        key = str(event["id"])
+        self.data["events"][key] = {
+            "date": str(event["date"])[:10],
+            "name": event.get("name", ""),
+            "players": event.get("players", 0),
+            "rounds": event.get("rounds", 0),
+        }
+        old = self.data["matches"].get(key, [])
+        rows = [
+            [
+                m["id"], m.get("round", 0), m.get("player", ""), m.get("opponent") or "",
+                RESULT_CODES.get(m.get("result"), 2), m.get("record") or "0-0-0", 1 if m.get("isbye") else 0,
+                m.get("player_deck_name") or "", m.get("player_deck_id"), m.get("opponent_deck_name") or "",
+            ]
+            for m in matches
+        ]
+        self.data["matches"][key] = rows
+        return max(0, len(rows) - len(old))
+
+    def prune_before(self, first_day: str) -> int:
+        """Delete everything dated before first_day; returns how many days were removed."""
+        old_days = {d for d in self.fetched_days if d < first_day}
+        old_events = [k for k, e in self.data["events"].items() if e["date"] < first_day]
+        old_days.update(self.data["events"][k]["date"] for k in old_events)
+        for d in old_days:
+            self.fetched_days.pop(d, None)
+        old_ids = set()
+        for k in old_events:
+            del self.data["events"][k]
+            self.data["matches"].pop(k, None)
+            old_ids.add(int(k))
+        self.data["decklists"] = {
+            k: v for k, v in self.data["decklists"].items() if v.get("event_id") not in old_ids
+        }
+        return len(old_days)
+
+    def events_on(self, day: str) -> list[str]:
+        return [k for k, e in self.data["events"].items() if e["date"] == day]
+
+    def recheck_days(self, start: date, end: date) -> list[str]:
+        """Downloaded days in the period that may have gained data since."""
+        fetched = [d for d in day_range(start, end) if d in self.fetched_days]
+        if not fetched:
+            return []
+        early = {
+            d for d in fetched
+            if date.fromisoformat(self.fetched_days[d][:10]) <= date.fromisoformat(d) + timedelta(days=1)
+        }
+        return sorted(early | {fetched[-1]})
+
+    def coverage(self, start: date, end: date) -> dict:
+        days = day_range(start, end)
+        fetched = [d for d in days if d in self.fetched_days]
+        return {
+            "from": days[0],
+            "to": days[-1],
+            "days": len(days),
+            "fetched": len(fetched),
+            "missing": [d for d in days if d not in self.fetched_days],
+            "latest_fetched": max(fetched) if fetched else None,
+            "latest_checked_at": self.fetched_days.get(max(fetched)) if fetched else None,
+        }
+
+
+videre = VidereClient()
+metagame_lock = threading.RLock()  # protects the caches below
+metagame_caches: dict[str, MetagameCache] = {}
+
+
+def metagame_cache(fmt: str) -> MetagameCache:
+    with metagame_lock:
+        if fmt not in metagame_caches:
+            metagame_caches[fmt] = MetagameCache(fmt)
+        return metagame_caches[fmt]
+
+
+def _score(record: str) -> tuple[int, int]:
+    parts = [int(n) if n.isdigit() else 0 for n in str(record or "0-0-0").split("-")]
+    parts += [0, 0]
+    return parts[0], parts[1]
+
+
+def build_metagame(cache: MetagameCache, start: date, end: date) -> dict:
+    """Compact data for the page, for the Challenges in the period.
+
+    events:     [id, date, size (16/32/64), players, Swiss rounds]
+    archetypes: names (Videre's deck_name field)
+    decks:      [event, archetype, player, wins, losses, made Top 8, deck id]
+    matches:    [event, round, archetype A, archetype B, result for A (1 win, 0 loss, 2 draw),
+                 games won by A, games won by B]; -1 = unknown deck
+    """
+    first, last = start.isoformat(), end.isoformat()
+    events = sorted(
+        ((int(k), e) for k, e in cache.data["events"].items() if first <= e["date"] <= last),
+        key=lambda item: (item[1]["date"], item[0]),
+    )
+    event_list, event_index = [], {}
+    for i, (event_id, e) in enumerate(events):
+        event_index[event_id] = i
+        size = re.search(r"\b(\d+)\s*$", e["name"])
+        event_list.append([event_id, e["date"], int(size.group(1)) if size else 0, e["players"], e["rounds"]])
+
+    archetypes: list[str] = []
+    archetype_index: dict[str, int] = {}
+
+    def archetype(name: str) -> int:
+        if not name:
+            return -1
+        if name not in archetype_index:
+            archetype_index[name] = len(archetypes)
+            archetypes.append(name)
+        return archetype_index[name]
+
+    records: dict[tuple[int, str], dict] = {}
+    match_list = []
+    for event_id, e in events:
+        ei = event_index[event_id]
+        seen = set()
+        for m in cache.data["matches"].get(str(event_id), []):
+            r = records.setdefault((ei, m[M_PLAYER]), {"a": -1, "deck_id": None, "wins": 0, "losses": 0, "top8": False})
+            if m[M_DECK]:
+                r["a"] = archetype(m[M_DECK])
+                r["deck_id"] = m[M_DECK_ID]
+            if m[M_RESULT] == 1:
+                r["wins"] += 1
+            elif m[M_RESULT] == 0:
+                r["losses"] += 1
+            if m[M_ROUND] > e["rounds"]:
+                r["top8"] = True
+            # Each match comes twice (once per player): count it once.
+            if m[M_BYE] or not m[M_OPPONENT] or m[M_ID] in seen:
+                continue
+            seen.add(m[M_ID])
+            won, lost = _score(m[M_RECORD])
+            match_list.append([ei, m[M_ROUND], archetype(m[M_DECK]), archetype(m[M_OPP_DECK]), m[M_RESULT], won, lost])
+
+    decks = [
+        [ei, r["a"], player, r["wins"], r["losses"], 1 if r["top8"] else 0, r["deck_id"]]
+        for (ei, player), r in records.items()
+        if r["a"] >= 0
+    ]
+    return {
+        "format": cache.format,
+        "window": {"from": first, "to": last},
+        "coverage": cache.coverage(start, end),
+        "events": event_list,
+        "archetypes": archetypes,
+        "decks": decks,
+        "matches": match_list,
+    }
+
+
+class MetagameDownload:
+    """Background download of a format's missing days, with progress for the page."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self.state: dict = {"status": "idle"}
+        self._log_seq = 0
+
+    def snapshot(self, since: int = 0) -> dict:
+        with self._lock:
+            state = dict(self.state)
+            state["log"] = [line for line in self.state.get("log", []) if line["n"] > since]
+            return state
+
+    def _update(self, **changes) -> None:
+        with self._lock:
+            self.state.update(changes)
+
+    def _log(self, text: str, kind: str = "info") -> None:
+        with self._lock:
+            self._log_seq += 1
+            log = self.state.setdefault("log", [])
+            log.append({"n": self._log_seq, "text": text, "kind": kind})
+            del log[:-300]
+
+    def start(self, fmt: str, days: int, check_only: bool) -> bool:
+        with self._lock:
+            if self.state.get("status") == "running":
+                return False
+            self._stop.clear()
+            self.state = {"status": "running", "format": fmt, "days": days, "done": 0, "total": 0,
+                          "step": "Starting…", "log": [], "error": None}
+        threading.Thread(target=self._run, args=(fmt, days, check_only), daemon=True).start()
+        return True
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self, fmt: str, days: int, check_only: bool) -> None:
+        try:
+            self._download(fmt, days, check_only)
+        except Exception as e:  # report any failure on the page instead of losing it
+            self._log(f"Error: {e}", "error")
+            self._update(status="error", error=str(e), step="Stopped by an error. What was downloaded is kept.")
+
+    def _fetch_event(self, cache: MetagameCache, event: dict) -> int:
+        matches = videre.fetch_all(f"/matches/{fmt_path(cache.format)}", {"event_id": event["id"]})
+        with metagame_lock:
+            new_rows = cache.add_event(event, matches)
+            cache.save()
+        return new_rows
+
+    def _mark_fetched(self, cache: MetagameCache, day: str) -> None:
+        with metagame_lock:
+            cache.fetched_days[day] = datetime.now().isoformat(timespec="seconds")
+            cache.save()
+
+    def _download(self, fmt: str, days: int, check_only: bool) -> None:
+        cache = metagame_cache(fmt)
+        start, end = period_bounds(days)
+
+        # 0. Delete data older than the longest period, so the file does not keep growing.
+        oldest_kept = period_bounds(MAX_PERIOD_DAYS)[0].isoformat()
+        with metagame_lock:
+            removed = cache.prune_before(oldest_kept)
+            if removed:
+                cache.save()
+        if removed:
+            self._log(f"Deleted {removed} day(s) older than {MAX_PERIOD_DAYS} days (before {oldest_kept}).")
+
+        with metagame_lock:
+            coverage = cache.coverage(start, end)
+            rechecks = cache.recheck_days(start, end)
+        recheck = coverage["latest_fetched"]
+        missing = [] if check_only else coverage["missing"]
+        route = f"/events/{fmt_path(fmt)}"
+
+        # 1. The most recent downloaded day (and days downloaded before they were over): add anything new.
+        for day in rechecks:
+            if self._stop.is_set():
+                break
+            self._update(step=f"Checking {day} for new data…", done=0, total=0)
+            events = videre.fetch_all(route, {"kind": "Challenge", "min_date": day, "max_date": day})
+            with metagame_lock:
+                known = set(cache.events_on(day))
+            self._update(total=len(events))
+            new_events = new_rows = 0
+            for i, event in enumerate(events, 1):
+                if self._stop.is_set():
+                    break
+                self._update(step=f"Checking {day}: {event.get('name', 'event')} ({i}/{len(events)})")
+                if str(event["id"]) not in known:
+                    new_events += 1
+                new_rows += self._fetch_event(cache, event)
+                self._update(done=i)
+            if self._stop.is_set():
+                break
+            self._mark_fetched(cache, day)
+            if new_events or new_rows:
+                self._log(f"{day}: added {new_events} new Challenge(s) and {new_rows} new match row(s).", "ok")
+            else:
+                self._log(f"{day}: no new data.")
+
+        # 2. Days not downloaded yet: newer ones first in order, then older ones backwards.
+        if missing and not self._stop.is_set():
+            newer = [d for d in missing if recheck and d > recheck]
+            older = sorted((d for d in missing if not recheck or d < recheck), reverse=True)
+            order = newer + older
+            self._update(step=f"Listing the Challenges of {len(order)} day(s)…", done=0, total=0)
+            by_day: dict[str, list[dict]] = {d: [] for d in order}
+            for first, last in _contiguous(sorted(order)):
+                for event in videre.fetch_all(route, {"kind": "Challenge", "min_date": first, "max_date": last}):
+                    day = str(event["date"])[:10]
+                    if day in by_day:
+                        by_day[day].append(event)
+            total = sum(len(v) for v in by_day.values())
+            self._update(total=total, done=0)
+            done = 0
+            for day in order:
+                if self._stop.is_set():
+                    break
+                events = by_day[day]
+                rows = 0
+                for event in events:
+                    if self._stop.is_set():
+                        break
+                    self._update(step=f"Downloading {day}: {event.get('name', 'event')} ({done + 1}/{total})")
+                    rows += self._fetch_event(cache, event)
+                    done += 1
+                    self._update(done=done)
+                if self._stop.is_set():
+                    break
+                self._mark_fetched(cache, day)
+                if events:
+                    self._log(f"{day}: {len(events)} Challenge(s), {rows} match row(s).", "ok")
+                else:
+                    self._log(f"{day}: no Challenges.")
+
+        if self._stop.is_set():
+            self._log("Stopped. The days already downloaded are kept.")
+            self._update(status="stopped", step="Stopped.")
+        else:
+            self._update(status="done", step="Done.")
+
+
+def fmt_path(fmt: str) -> str:
+    return requests.utils.quote(fmt, safe="")
+
+
+def _contiguous(days: list[str]) -> list[tuple[str, str]]:
+    """Group sorted ISO days into (first, last) runs of consecutive days."""
+    runs: list[tuple[str, str]] = []
+    for d in days:
+        if runs and date.fromisoformat(d) - date.fromisoformat(runs[-1][1]) == timedelta(days=1):
+            runs[-1] = (runs[-1][0], d)
+        else:
+            runs.append((d, d))
+    return runs
+
+
+def fetch_decklist(fmt: str, event_id: int, deck_id: int | None, player: str) -> dict | None:
+    """A decklist from the cache, or fetched with the rest of its event's decklists."""
+    cache = metagame_cache(fmt)
+    with metagame_lock:
+        stored = cache.data["decklists"].get(str(deck_id)) if deck_id else None
+    if stored:
+        return stored
+    rows = videre.fetch_all(f"/decks/{fmt_path(fmt)}", {"event_id": event_id})
+
+    def cards(entries) -> list:
+        out = []
+        for c in entries or []:
+            if isinstance(c, dict):
+                out.append([int(c.get("quantity") or 0), c.get("name", "")])
+            else:  # older text format: (card id,"name",quantity)
+                m = re.match(r'^\((\d+),(?:"((?:[^"]|"")*)"|([^,]*)),(\d+)\)$', str(c))
+                if not m:
+                    out.append([0, str(c)])
+                    continue
+                name = m.group(2).replace('""', '"') if m.group(2) is not None else m.group(3)
+                out.append([int(m.group(4)), name])
+        return out
+
+    found = None
+    with metagame_lock:
+        for row in rows:
+            entry = {"player": row.get("player", ""), "event_id": event_id,
+                     "main": cards(row.get("mainboard")), "side": cards(row.get("sideboard"))}
+            cache.data["decklists"][str(row.get("id"))] = entry
+            if (deck_id and row.get("id") == deck_id) or (not found and row.get("player") == player):
+                found = entry
+        cache.save()
+    return found
+
+
+metagame_download = MetagameDownload()
+
+
+# =============================================================================
 # Pages (HTML, CSS and JavaScript)
 # =============================================================================
 
@@ -337,7 +809,7 @@ SHARED_CSS = r'''
 '''
 
 APP_NAME = "TCG Tools"
-NAV_LINKS = [("/store-search", "Store search"), ("/showcase", "Showcase")]
+NAV_LINKS = [("/store-search", "Store search"), ("/showcase", "Showcase"), ("/metagame", "Metagame")]
 
 
 def render_page(html: str, path: str) -> str:
@@ -385,6 +857,10 @@ HOME_PAGE = r'''<!DOCTYPE html>
     <a class="tool" href="/showcase">
       <h2>Showcase</h2>
       <p>Build one image with the pictures and quantities of a card list, ready to share as a want list.</p>
+    </a>
+    <a class="tool" href="/metagame">
+      <h2>Metagame</h2>
+      <p>Non-mirror win rate of each archetype in MTGO Challenges of any format, over the period you pick.</p>
     </a>
   </div>
 </main>
@@ -946,6 +1422,520 @@ SHOWCASE_PAGE = r'''<!DOCTYPE html>
 '''
 
 
+# Challenge metagame: non-mirror win rate of each archetype in MTGO Challenges.
+# Python downloads and stores the data; the page does the math, like the original
+# Pauper Challenge Lab.
+METAGAME_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge metagame</title>
+<style>
+/*SHARED_CSS*/
+  main { max-width: 1280px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; }
+  .controls .lbl { display: block; font-weight: 600; margin-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { background: none; color: var(--muted); border-radius: 0; padding: 7px 12px; font-weight: 500; }
+  .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .dlbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  #coverage { color: var(--muted); }
+  #coverage b { color: var(--text); }
+  #progress-box { margin-top: 12px; }
+  #progress-box progress { width: 260px; height: 10px; vertical-align: middle; }
+  #ptext { margin-left: 10px; color: var(--muted); }
+  #plog { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); max-height: 160px; overflow: auto; }
+  #plog .ok { color: var(--text); }
+  #plog .error { color: var(--error); }
+  .mg { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .mg { grid-template-columns: minmax(0, 1fr); } }
+  aside.panel { padding: 12px; }
+  aside input { width: 100%; padding: 8px 10px; font: inherit; }
+  .sort { display: flex; gap: 6px; margin: 10px 0; }
+  .sort button { flex: 1; background: none; color: var(--muted); border: 1px solid var(--border); padding: 6px; font-weight: 500; font-size: 14px; }
+  .sort button[aria-pressed=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+  .dl { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow: auto; }
+  .dl a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px; border-radius: 6px; text-decoration: none; color: var(--text); }
+  .dl a:hover, .dl a[aria-current=true] { background: var(--hover); }
+  .dl b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl small { color: var(--muted); font-size: 13px; grid-column: 1; }
+  .dl .wr { font-weight: 600; text-align: right; }
+  .dl .lo { opacity: .55; }
+  #view { min-width: 0; }
+  .lead { font-size: clamp(22px, 3vw, 32px); margin: 0 0 10px; line-height: 1.15; }
+  .intro { color: var(--muted); margin: 0 0 16px; }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 0 18px; }
+  .kpi div { background: var(--card); padding: 12px 14px; }
+  .kpi .num { font-size: 26px; font-weight: 600; display: block; line-height: 1.1; }
+  .kpi small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  #sc { width: 100%; height: 420px; display: block; }
+  @media (max-width: 600px) { #sc { height: 340px; } }
+  #sc text { font: 12px system-ui, sans-serif; fill: var(--muted); }
+  #sc .lab { fill: var(--text); font-weight: 500; cursor: pointer; }
+  .key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { font-size: 13px; color: var(--muted); font-weight: 500; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:hover td { background: var(--hover); }
+  .ci { position: relative; height: 14px; min-width: 120px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--border) calc(50% - 1px), var(--border) calc(50% + 1px), transparent calc(50% + 1px)); }
+  .ci s { position: absolute; top: 5px; height: 4px; border-radius: 2px; text-decoration: none; }
+  .ci u { position: absolute; top: 2px; width: 10px; height: 10px; border-radius: 50%; margin-left: -5px; }
+  .up { color: var(--accent); } .down { color: var(--error); } .even { color: var(--muted); }
+  .verdict { font-size: 17px; margin: 0 0 18px; }
+  h2.sec { font-size: 19px; margin: 26px 0 10px; }
+  .res li { margin: 0 0 6px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 30px; }
+  .cols h3 { font-size: 15px; margin: 0 0 6px; }
+  .cols ul { list-style: none; padding: 0; margin: 0; }
+  .cols li { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px dotted var(--border); }
+  .cols li b { min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  .small { font-size: 13px; color: var(--muted); }
+  .empty-state { color: var(--muted); }
+  footer.panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 36px; font-size: 14px; color: var(--muted); margin-top: 16px; }
+  footer h3 { font-size: 15px; color: var(--text); margin: 0 0 6px; }
+  footer p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>Challenge metagame</h1>
+
+  <section class="panel">
+    <div class="controls">
+      <div>
+        <label for="format">Format</label>
+        <select id="format"></select>
+      </div>
+      <div>
+        <span class="lbl">Period</span>
+        <div class="seg" id="per">
+          <button data-v="30">30 days</button><button data-v="60">60 days</button><button data-v="90">90 days</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl">Rounds</span>
+        <div class="seg" id="t8"><button data-v="1">With Top 8</button><button data-v="0">Swiss only</button></div>
+      </div>
+      <div>
+        <label for="min">Minimum sample</label>
+        <select id="min">
+          <option value="10">10+ matches</option><option value="20">20+ matches</option><option value="50">50+ matches</option><option value="100">100+ matches</option>
+        </select>
+      </div>
+    </div>
+    <div class="dlbar">
+      <span id="coverage">Loading…</span>
+      <button id="download" class="hidden"></button>
+      <button id="check" class="secondary hidden">Check for new data</button>
+      <button id="stop" class="secondary hidden">Stop</button>
+    </div>
+    <div id="progress-box" class="hidden">
+      <progress id="bar" value="0" max="1"></progress><span id="ptext"></span>
+      <ol id="plog"></ol>
+    </div>
+  </section>
+
+  <div class="mg">
+    <aside class="panel">
+      <label class="hidden" for="q">Search decks</label>
+      <input id="q" type="search" placeholder="Search decks" autocomplete="off">
+      <div class="sort" id="srt"><button data-v="share">Most played</button><button data-v="wr">Win rate</button></div>
+      <ul class="dl" id="list"></ul>
+    </aside>
+    <section id="view" class="panel"><p class="empty-state">Loading…</p></section>
+  </div>
+
+  <footer class="panel">
+    <div>
+      <h3>How the numbers are calculated</h3>
+      <p>Every Challenge match counts once. Mirrors (the same archetype on both sides) and byes are excluded. Matches against players without a published decklist are excluded too, because there is no way to tell whether they were mirrors: MTGO only publishes the Top 32 decklists.</p>
+      <p>Intervals are 95% (Wilson method). Blue: the whole interval is above 50%. Red: the whole interval is below 50%. Gray: it could be 50%.</p>
+    </div>
+    <div>
+      <h3>Where the data comes from</h3>
+      <p>Round-by-round matches and decklists: the <a href="https://api.videreproject.com" target="_blank" rel="noopener">Videre Project public API</a>, which reads results straight from the MTGO client. Archetype names: Videre's <code>deck_name</code> field. Downloads are kept in the program's <code>data/metagame</code> folder.</p>
+    </div>
+    <div>
+      <h3>Disclaimer</h3>
+      <p>Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
+    </div>
+  </footer>
+</main>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = (iso) => { const [y, m, d] = iso.split('-'); return `${MONTHS[+m - 1]} ${+d}, ${y}`; };
+
+function wilson(w, n) {
+  if (!n) return [0, 1];
+  const z = 1.96, p = w / n, z2 = z * z;
+  const c = (p + z2 / (2 * n)) / (1 + z2 / n);
+  const h = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+const cls = (lo, hi) => (lo > 0.5 ? 'up' : hi < 0.5 ? 'down' : 'even');
+const COLORS = { up: 'var(--accent)', down: 'var(--error)', even: 'var(--muted)' };
+
+const readPref = (k, def) => { try { return localStorage.getItem('metagame.' + k) ?? def; } catch { return def; } };
+const savePref = (k, v) => { try { localStorage.setItem('metagame.' + k, v); } catch {} };
+const PERIODS = [...document.querySelectorAll('#per button')].map((b) => +b.dataset.v);
+const savedDays = +readPref('days', 30);
+const S = { format: readPref('format', 'Pauper'), days: PERIODS.includes(savedDays) ? savedDays : 30, top8: readPref('top8', '1') === '1',
+            min: +readPref('min', 20), sort: readPref('sort', 'share'), q: '' };
+
+let D = null;      // data of the selected format and period, from /api/metagame/data
+let C = null;      // totals computed from D
+const decklists = new Map();
+
+// ---- totals ------------------------------------------------------------------
+function compute() {
+  const nA = D.archetypes.length;
+  const arch = Array.from({ length: nA }, (_, i) => ({ i, name: D.archetypes[i], slug: slug(D.archetypes[i]), decks: 0, w: 0, l: 0, gw: 0, gl: 0, vs: new Map(), mir: 0 }));
+  let total = 0, known = 0, mirrors = 0, unknown = 0;
+  for (const [e, r, a, b, res, ga, gb] of D.matches) {
+    if (!S.top8 && r > D.events[e][4]) continue;
+    total++;
+    if (a < 0 || b < 0) { unknown++; continue; }
+    if (a === b) { mirrors++; arch[a].mir++; continue; }
+    if (res === 2) continue;
+    known++;
+    const [wa, wb] = res === 1 ? [1, 0] : [0, 1];
+    for (const [x, y, w, gx, gy] of [[a, b, wa, ga, gb], [b, a, wb, gb, ga]]) {
+      const o = arch[x];
+      o.w += w; o.l += 1 - w; o.gw += gx; o.gl += gy;
+      const v = o.vs.get(y) || { w: 0, l: 0 };
+      v.w += w; v.l += 1 - w; o.vs.set(y, v);
+    }
+  }
+  for (const d of D.decks) arch[d[1]].decks++;
+  const nDecks = D.decks.length;
+  for (const o of arch) {
+    o.n = o.w + o.l; o.wr = o.n ? o.w / o.n : 0;
+    [o.lo, o.hi] = wilson(o.w, o.n);
+    o.share = nDecks ? o.decks / nDecks : 0;
+    o.gwr = o.gw + o.gl ? o.gw / (o.gw + o.gl) : 0;
+  }
+  C = { arch, total, known, mirrors, unknown, nDecks, nEvents: D.events.length };
+}
+
+// ---- side list ---------------------------------------------------------------
+function sideList() {
+  const q = S.q.trim().toLowerCase();
+  const rows = C ? C.arch.filter((o) => o.decks > 0 && (!q || o.name.toLowerCase().includes(q))) : [];
+  rows.sort(S.sort === 'wr' ? (a, b) => (b.n >= S.min) - (a.n >= S.min) || b.wr - a.wr : (a, b) => b.decks - a.decks);
+  const current = location.hash.slice(3);
+  $('#list').innerHTML = rows.map((o) => `<li><a href="#d-${o.slug}" ${o.slug === current ? 'aria-current="true"' : ''} class="${o.n < S.min ? 'lo' : ''}">
+    <b>${esc(o.name)}</b><span class="wr ${o.n >= S.min ? cls(o.lo, o.hi) : 'even'}">${o.n ? pct(o.wr, 0) : '–'}</span>
+    <small>${pct(o.share)} of decklists · ${o.n} matches</small></a></li>`).join('') || '<li class="small">No decks.</li>';
+  document.querySelectorAll('#srt button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.sort));
+}
+
+function ciBar(o) {
+  const L = 0.2, R = 0.8, x = (v) => (100 * (Math.min(R, Math.max(L, v)) - L)) / (R - L);
+  const c = COLORS[cls(o.lo, o.hi)];
+  return `<div class="ci" title="${pct(o.lo)} to ${pct(o.hi)}"><s style="left:${x(o.lo)}%;width:${x(o.hi) - x(o.lo)}%;background:${c}"></s><u style="left:${x(o.wr)}%;background:${c}"></u></div>`;
+}
+
+// ---- overview ----------------------------------------------------------------
+function overview() {
+  const el = C.arch.filter((o) => o.n >= S.min).sort((a, b) => b.decks - a.decks);
+  const leader = [...el].sort((a, b) => b.lo - a.lo)[0];
+  const mostPlayed = el[0];
+  const coverage = C.total ? C.known / C.total : 0;
+  let headline = 'Not enough data for this period';
+  if (leader && mostPlayed) {
+    headline = leader === mostPlayed
+      ? `${mostPlayed.name} is both the most played and the strongest deck`
+      : `${leader.name} leads in win rate; ${mostPlayed.name}, the most played deck, wins ${pct(mostPlayed.wr, 0)}`;
+  }
+  $('#view').innerHTML = `
+    <h2 class="lead">${esc(headline)}</h2>
+    <p class="intro">${esc(D.format)} Challenges from ${fmtDate(D.window.from)} to ${fmtDate(D.window.to)}${S.top8 ? ', including the Top 8' : ', Swiss rounds only'}. Match win rate excluding mirrors, for decks with ${S.min}+ matches.</p>
+    <div class="kpi">
+      <div><span class="num">${C.nEvents}</span><small>Challenges</small></div>
+      <div><span class="num">${C.known.toLocaleString('en-US')}</span><small>matches analyzed</small></div>
+      <div><span class="num">${pct(coverage, 0)}</span><small>of matches with both decks known</small></div>
+      <div><span class="num">${C.mirrors.toLocaleString('en-US')}</span><small>mirrors excluded</small></div>
+    </div>
+    <h2 class="sec">Meta share × win rate</h2>
+    <p class="small">Each dot is an archetype with ${S.min}+ matches. The vertical line is the 95% interval. Click a name to open the deck.</p>
+    <svg id="sc" role="img" aria-label="Chart of meta share against win rate"></svg>
+    <div class="key"><span><i style="background:var(--accent)"></i>Clearly above 50%</span><span><i style="background:var(--error)"></i>Clearly below 50%</span><span><i style="background:var(--muted)"></i>Could be 50%</span></div>
+    <h2 class="sec">All decks</h2>
+    <div class="scroll"><table><thead><tr><th>Deck</th><th class="n">Share</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th style="width:30%">95% interval</th></tr></thead>
+    <tbody>${el.map((o) => `<tr><td><a href="#d-${o.slug}">${esc(o.name)}</a></td><td class="n">${pct(o.share)}</td><td class="n">${o.n}</td><td class="n">${o.w}-${o.l}</td><td class="n ${cls(o.lo, o.hi)}"><b>${pct(o.wr)}</b></td><td>${ciBar(o)}</td></tr>`).join('') || `<tr><td colspan="6" class="small">No deck reached ${S.min} matches. Try a lower minimum sample or a longer period.</td></tr>`}</tbody></table></div>
+    <p class="small">${C.unknown.toLocaleString('en-US')} matches were left out because at least one player had no published decklist.</p>`;
+  draw(el);
+}
+
+let points = [];
+function draw(el) {
+  points = el;
+  const svg = $('#sc');
+  if (!svg || !el.length) return;
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 420, m = { l: 44, r: 16, t: 12, b: 46 };
+  const xs = el.map((o) => o.share).filter((v) => v > 0);
+  const x0 = Math.log(Math.max(0.003, Math.min(...xs, 0.01) * 0.8)), x1 = Math.log(Math.max(...xs, 0.05) * 1.25);
+  const ys = el.flatMap((o) => [o.lo, o.hi]);
+  const y0 = Math.min(0.35, Math.floor(Math.min(...ys, 0.45) * 20) / 20), y1 = Math.max(0.65, Math.ceil(Math.max(...ys, 0.55) * 20) / 20);
+  const X = (v) => m.l + ((Math.log(Math.max(v, 1e-4)) - x0) / (x1 - x0)) * (W - m.l - m.r);
+  const Y = (v) => m.t + ((y1 - v) / (y1 - y0)) * (H - m.t - m.b);
+  let g = '';
+  for (let y = y0; y <= y1 + 1e-9; y += 0.05) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--border)" ${Math.abs(y - 0.5) < 1e-9 ? 'stroke-width="2"' : ''}/><text x="${m.l - 6}" y="${Y(y) + 4}" text-anchor="end">${Math.round(y * 100)}%</text>`;
+  for (const t of [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]) if (Math.log(t) >= x0 && Math.log(t) <= x1) g += `<text x="${X(t)}" y="${H - 26}" text-anchor="middle">${String(t * 100)}%</text>`;
+  g += `<text x="${W - m.r}" y="${H - 4}" text-anchor="end">share of decklists (log scale)</text>`;
+  const ord = [...el].sort((a, b) => b.decks - a.decks);
+  const nLabels = W < 560 ? 5 : 12;
+  const labeled = new Set(ord.slice(0, nLabels).concat(W < 560 ? [] : el.filter((o) => o.lo > 0.5 || o.hi < 0.5)).map((o) => o.i));
+  const boxes = [];
+  for (const o of el) {
+    const c = COLORS[cls(o.lo, o.hi)], cx = X(o.share), cy = Y(o.wr);
+    g += `<line x1="${cx}" x2="${cx}" y1="${Y(o.lo)}" y2="${Y(o.hi)}" stroke="${c}" stroke-opacity=".5" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${c}"><title>${esc(o.name)}: ${pct(o.wr)} (${o.w}-${o.l}), ${pct(o.share)} of decklists</title></circle>`;
+  }
+  for (const o of ord) {
+    if (!labeled.has(o.i)) continue;
+    const cx = X(o.share), cy = Y(o.wr), w = o.name.length * 6.6 + 4;
+    let lx = cx + 8, anchor = 'start';
+    if (lx + w > W - m.r) { lx = cx - 8; anchor = 'end'; }
+    const bx = anchor === 'start' ? lx : lx - w;
+    let ly = cy + 4;
+    for (let k = 0; k < 6 && boxes.some((b) => bx < b[0] + b[2] && bx + w > b[0] && Math.abs(ly - b[1]) < 14); k++) ly += k % 2 ? -14 * (k + 1) : 14 * (k + 1);
+    boxes.push([bx, ly, w]);
+    g += `<a href="#d-${o.slug}"><text class="lab" x="${lx}" y="${ly}" text-anchor="${anchor}">${esc(o.name)}</text></a>`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+const resizeObserver = new ResizeObserver(() => points.length && $('#sc') && draw(points));
+
+// ---- deck page ---------------------------------------------------------------
+function deckPage(s) {
+  const o = C.arch.find((a) => a.slug === s);
+  if (!o) { $('#view').innerHTML = '<p>This deck has no data in the selected format and period. <a href="#">Back to the overview</a>.</p>'; return; }
+  const vs = [...o.vs.entries()].map(([j, v]) => { const n = v.w + v.l, [lo, hi] = wilson(v.w, n); return { name: C.arch[j].name, slug: C.arch[j].slug, w: v.w, l: v.l, n, wr: v.w / n, lo, hi }; }).sort((a, b) => b.n - a.n || b.wr - a.wr);
+  const ahead = vs.filter((v) => v.lo > 0.5), behind = vs.filter((v) => v.hi < 0.5);
+  const worst = vs.filter((v) => v.n >= 8).sort((a, b) => a.wr - b.wr)[0];
+  const lowSample = o.n < S.min;
+  const verdictText = !o.n ? 'No matches against known decks in this period.'
+    : `${o.lo > 0.5 ? 'Clearly above 50%' : o.hi < 0.5 ? 'Clearly below 50%' : 'Could be 50%'}: ${pct(o.wr)} over ${o.n} matches, with an interval of ${pct(o.lo)} to ${pct(o.hi)}.`
+      + (lowSample ? ` The sample is below the ${S.min}-match minimum, so read it with care.` : '')
+      + (ahead.length || behind.length ? ` Clearly ahead against ${ahead.length} deck${ahead.length === 1 ? '' : 's'} and clearly behind against ${behind.length}.` : '')
+      + (worst ? ` Worst matchup with 8+ matches: ${worst.name} (${pct(worst.wr, 0)} over ${worst.n}).` : '');
+  const mine = D.decks.filter((d) => d[1] === o.i);
+  const finishes = [...mine].sort((a, b) => b[5] - a[5] || (b[3] - b[4]) - (a[3] - a[4]) || b[0] - a[0]).slice(0, 8);
+  // Sample decklist: the best run in the period (most recent on a tie).
+  const best = [...mine].sort((a, b) => (b[3] - b[4] + b[5] * 0.5) - (a[3] - a[4] + a[5] * 0.5) || b[0] - a[0])[0];
+  $('#view').innerHTML = `
+    <p class="small"><a href="#">Overview</a> / ${esc(o.name)}</p>
+    <h2 class="lead">${esc(o.name)}</h2>
+    <div class="kpi">
+      <div><span class="num ${lowSample ? 'even' : cls(o.lo, o.hi)}">${o.n ? pct(o.wr) : '–'}</span><small>non-mirror win rate</small></div>
+      <div><span class="num">${o.w}-${o.l}</span><small>wins and losses</small></div>
+      <div><span class="num">${pct(o.share)}</span><small>of decklists (${o.decks})</small></div>
+      <div><span class="num">${o.gw + o.gl ? pct(o.gwr) : '–'}</span><small>game win rate</small></div>
+    </div>
+    <p class="verdict">${esc(verdictText)}</p>
+    <h2 class="sec">Matchups</h2>
+    <div class="scroll"><table><thead><tr><th>Opponent</th><th class="n">Matches</th><th class="n">W-L</th><th class="n">Win rate</th><th>95% interval</th></tr></thead>
+    <tbody>${vs.map((v) => `<tr><td><a href="#d-${v.slug}">${esc(v.name)}</a></td><td class="n">${v.n}</td><td class="n">${v.w}-${v.l}</td><td class="n ${cls(v.lo, v.hi)}">${pct(v.wr, 0)}</td><td>${ciBar(v)}</td></tr>`).join('') || '<tr><td colspan="5">No matchups in this period.</td></tr>'}</tbody></table></div>
+    <p class="small">Mirrors in this period: ${o.mir}. Matchups with few matches have wide intervals: a 3-0 does not mean much.</p>
+    <h2 class="sec">Best finishes</h2>
+    <ul class="res">${finishes.map((d) => { const e = D.events[d[0]]; return `<li><b>${esc(d[2])}</b>: ${d[3]}-${d[4]}${d[5] ? ', Top 8' : ''} in the Challenge ${e[2]} on ${fmtDate(e[1])}</li>`; }).join('') || '<li>None in this period.</li>'}</ul>
+    <div id="decklist"></div>`;
+  if (best) showDecklist(o, best);
+}
+
+async function showDecklist(o, d) {
+  const e = D.events[d[0]];
+  const box = $('#decklist');
+  const header = `<h2 class="sec">Sample decklist</h2>
+    <p class="small">${esc(d[2])}, ${d[3]}-${d[4]} in the Challenge ${e[2]} on ${fmtDate(e[1])} (the archetype's best run in the period).</p>`;
+  const key = `${D.format}|${e[0]}|${d[6]}|${d[2]}`;
+  if (!decklists.has(key)) {
+    box.innerHTML = header + '<p class="small">Loading decklist…</p>';
+    try {
+      const params = new URLSearchParams({ format: D.format, event_id: e[0], deck_id: d[6] ?? '', player: d[2] });
+      const r = await (await fetch('/api/metagame/decklist?' + params)).json();
+      decklists.set(key, r.decklist ? r.decklist : { error: r.error || 'Decklist not found.' });
+    } catch (err) {
+      decklists.set(key, { error: err.message });
+    }
+  }
+  const target = $('#decklist');
+  if (!target || location.hash.slice(3) !== o.slug) return; // the user moved on
+  const L = decklists.get(key);
+  if (L.error) { target.innerHTML = header + `<p class="small">Could not load the decklist: ${esc(L.error)}</p>`; decklists.delete(key); return; }
+  const lst = (arr) => `<ul>${arr.map(([q, n]) => `<li><b>${q}</b><span>${esc(n)}</span></li>`).join('')}</ul>`;
+  target.innerHTML = header.replace('</p>', ' <button class="secondary" id="cp">Copy decklist</button></p>')
+    + `<div class="cols"><div><h3>Main (${L.main.reduce((s, c) => s + c[0], 0)})</h3>${lst(L.main)}</div><div><h3>Sideboard (${L.side.reduce((s, c) => s + c[0], 0)})</h3>${lst(L.side)}</div></div>`;
+  $('#cp').addEventListener('click', async (ev) => {
+    const txt = L.main.map(([q, n]) => `${q} ${n}`).join('\n') + '\n\n' + L.side.map(([q, n]) => `${q} ${n}`).join('\n');
+    try { await navigator.clipboard.writeText(txt); ev.target.textContent = 'Copied'; } catch { ev.target.textContent = 'Could not copy'; }
+  });
+}
+
+// ---- rendering -----------------------------------------------------------------
+function render() {
+  document.querySelectorAll('#per button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === S.days));
+  document.querySelectorAll('#t8 button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === S.top8));
+  $('#min').value = String(S.min);
+  points = [];
+  if (!D) { sideList(); return; }
+  if (!D.events.length) {
+    C = null;
+    sideList();
+    const cov = D.coverage;
+    $('#view').innerHTML = cov.fetched
+      ? `<p class="empty-state">No ${esc(D.format)} Challenges in the downloaded days of this period.</p>`
+      : `<p class="empty-state">Nothing downloaded yet for ${esc(D.format)} in this period. Use the download button above.</p>`;
+    return;
+  }
+  compute();
+  sideList();
+  const h = location.hash;
+  if (h.startsWith('#d-')) deckPage(h.slice(3)); else overview();
+  const sc = $('#sc'); if (sc) resizeObserver.observe(sc);
+}
+
+function renderCoverage() {
+  const running = job && job.status === 'running';
+  if (!D) return;
+  const cov = D.coverage;
+  const missing = cov.missing.length;
+  let text = `<b>${esc(D.format)}</b>, ${fmtDate(cov.from)} to ${fmtDate(cov.to)}: <b>${cov.fetched} of ${cov.days}</b> days downloaded`;
+  if (cov.latest_checked_at) text += ` · last checked ${esc(cov.latest_checked_at.replace('T', ' ').slice(0, 16))}`;
+  $('#coverage').innerHTML = text + '.';
+  $('#download').textContent = `Download ${missing} missing day${missing === 1 ? '' : 's'}`;
+  $('#download').classList.toggle('hidden', running || !missing);
+  $('#check').classList.toggle('hidden', running || !!missing || !cov.fetched);
+  $('#stop').classList.toggle('hidden', !running);
+  const busyElsewhere = running && (job.format !== S.format);
+  $('#download').disabled = $('#check').disabled = !!busyElsewhere;
+}
+
+let loadSeq = 0;
+async function loadData() {
+  const seq = ++loadSeq;
+  try {
+    const r = await fetch(`/api/metagame/data?format=${encodeURIComponent(S.format)}&days=${S.days}`);
+    const d = await r.json();
+    if (seq !== loadSeq) return; // a newer request replaced this one
+    if (d.error) throw new Error(d.error);
+    D = d;
+  } catch (err) {
+    $('#view').innerHTML = `<p class="error">Could not load the data (${esc(err.message)}).</p>`;
+    return;
+  }
+  if (D.coverage.fetched) { const opt = $('#format').selectedOptions[0]; if (opt) opt.textContent = D.format; }
+  renderCoverage();
+  render();
+}
+
+// ---- download and progress -------------------------------------------------------
+let job = null, logSeen = 0, polling = false;
+
+function addLog(lines) {
+  const log = $('#plog');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 5;
+  for (const line of lines) {
+    const li = document.createElement('li');
+    li.className = line.kind;
+    li.textContent = line.text;
+    log.appendChild(li);
+    logSeen = Math.max(logSeen, line.n);
+  }
+  if (atBottom) log.scrollTop = log.scrollHeight; // scrolls only inside the log box, never the page
+}
+
+function showJob(state) {
+  job = state;
+  if (!state || state.status === 'idle') return;
+  $('#progress-box').classList.remove('hidden');
+  $('#bar').max = Math.max(1, state.total || 0);
+  $('#bar').value = state.done || 0;
+  if (state.status === 'running' && !state.total) $('#bar').removeAttribute('value'); // still listing: indeterminate
+  const who = state.format && state.format !== S.format ? `${state.format}: ` : '';
+  $('#ptext').textContent = who + (state.step || '');
+  if (state.log && state.log.length) addLog(state.log);
+  renderCoverage();
+}
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    while (true) {
+      const state = await (await fetch(`/api/metagame/progress?since=${logSeen}`)).json();
+      showJob(state);
+      if (state.status !== 'running') break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } catch (err) {
+    $('#ptext').textContent = `Lost contact with the program (${err.message}).`;
+  } finally {
+    polling = false;
+  }
+  loadData();
+}
+
+async function startDownload(checkOnly) {
+  $('#plog').innerHTML = '';
+  logSeen = 0;
+  const r = await fetch('/api/metagame/download', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: S.format, days: S.days, check_only: checkOnly }),
+  });
+  const state = await r.json();
+  if (state.error) { $('#ptext').textContent = state.error; return; }
+  if (!state.started) $('#ptext').textContent = 'Another download is already running.';
+  showJob(state);
+  poll();
+}
+
+// ---- controls ------------------------------------------------------------------
+$('#download').addEventListener('click', () => startDownload(false));
+$('#check').addEventListener('click', () => startDownload(true));
+$('#stop').addEventListener('click', () => { fetch('/api/metagame/stop', { method: 'POST' }); $('#ptext').textContent = 'Stopping after the current event…'; });
+$('#format').addEventListener('change', (e) => { S.format = e.target.value; savePref('format', S.format); D = null; loadData(); });
+$('#per').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.days = +v; savePref('days', v); render(); loadData(); } });
+$('#t8').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.top8 = v === '1'; savePref('top8', v); render(); } });
+$('#min').addEventListener('change', (e) => { S.min = +e.target.value; savePref('min', e.target.value); render(); });
+$('#srt').addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S.sort = v; savePref('sort', v); sideList(); } });
+$('#q').addEventListener('input', (e) => { S.q = e.target.value; sideList(); });
+// Opening a deck or the overview is a click by the user, so it starts at the top of the page.
+addEventListener('hashchange', () => { render(); window.scrollTo({ top: 0 }); });
+
+(async () => {
+  try {
+    const f = await (await fetch('/api/metagame/formats')).json();
+    if (!f.formats.includes(S.format)) S.format = f.formats.includes('Pauper') ? 'Pauper' : f.formats[0];
+    $('#format').innerHTML = f.formats.map((x) => `<option value="${esc(x)}"${x === S.format ? ' selected' : ''}>${esc(x)}${f.downloaded.includes(x) ? '' : ' (not downloaded)'}</option>`).join('');
+  } catch (err) {
+    $('#coverage').textContent = `Could not load the formats (${err.message}).`;
+    return;
+  }
+  render();
+  await loadData();
+  // A download may be running already (for example, after reloading the page).
+  const state = await (await fetch('/api/metagame/progress')).json();
+  if (state.status === 'running') { showJob(state); poll(); }
+})();
+}
+</script>
+</body>
+</html>
+'''
+
 # =============================================================================
 # Local server
 # =============================================================================
@@ -966,21 +1956,93 @@ class Handler(BaseHTTPRequestHandler):
         self._respond(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_GET(self) -> None:
-        path = self.path.split("?")[0]
-        pages = {"/": HOME_PAGE, "/index.html": HOME_PAGE, "/store-search": SEARCH_PAGE, "/showcase": SHOWCASE_PAGE}
+        parts = urlsplit(self.path)
+        path, query = parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}
+        pages = {"/": HOME_PAGE, "/index.html": HOME_PAGE, "/store-search": SEARCH_PAGE,
+                 "/showcase": SHOWCASE_PAGE, "/metagame": METAGAME_PAGE}
         if path in pages:
             html = render_page(pages[path], path)
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
+        elif path.startswith("/api/metagame/"):
+            self._metagame_get(path.removeprefix("/api/metagame/"), query)
         else:
             self._respond(404, b"Not found", "text/plain")
 
+    # ---- Challenge metagame API ------------------------------------------------
+
+    def _metagame_params(self, query: dict) -> tuple[str, int] | None:
+        fmt = query.get("format", "")
+        try:
+            days = int(query.get("days", 0))
+        except (TypeError, ValueError):
+            days = 0
+        if fmt not in videre.formats() or days not in PERIOD_OPTIONS:
+            self._json(400, {"error": f"Send a known 'format' and 'days' in {PERIOD_OPTIONS}."})
+            return None
+        return fmt, days
+
+    def _metagame_get(self, action: str, query: dict) -> None:
+        if action == "formats":
+            downloaded = [f for f in videre.formats() if (METAGAME_DIR / f"{f.lower()}.json").exists()]
+            self._json(200, {"formats": videre.formats(), "downloaded": downloaded})
+        elif action == "progress":
+            try:
+                since = int(query.get("since", 0))
+            except ValueError:
+                since = 0
+            self._json(200, metagame_download.snapshot(since))
+        elif action == "data":
+            params = self._metagame_params(query)
+            if params:
+                fmt, days = params
+                start, end = period_bounds(days)
+                cache = metagame_cache(fmt)
+                with metagame_lock:
+                    data = build_metagame(cache, start, end)
+                self._json(200, data)
+        elif action == "decklist":
+            fmt = query.get("format", "")
+            try:
+                event_id = int(query.get("event_id", ""))
+                deck_id = int(query["deck_id"]) if query.get("deck_id") else None
+            except ValueError:
+                event_id = 0
+            if fmt not in videre.formats() or not event_id:
+                self._json(400, {"error": "Send 'format' and 'event_id'."})
+                return
+            try:
+                decklist = fetch_decklist(fmt, event_id, deck_id, query.get("player", ""))
+            except RuntimeError as e:
+                self._json(200, {"decklist": None, "error": str(e)})
+            else:
+                self._json(200, {"decklist": decklist, "error": None if decklist else "Decklist not found."})
+        else:
+            self._respond(404, b"Not found", "text/plain")
+
+    def _read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(length) or b"{}")
+
     def do_POST(self) -> None:
+        if self.path == "/api/metagame/download":
+            try:
+                request = self._read_json()
+            except ValueError:
+                request = {}
+            params = self._metagame_params({"format": request.get("format", ""), "days": request.get("days", 0)})
+            if params:
+                started = metagame_download.start(*params, check_only=bool(request.get("check_only")))
+                self._json(200, {"started": started, **metagame_download.snapshot()})
+            return
+        if self.path == "/api/metagame/stop":
+            metagame_download.stop()
+            self._json(200, {"stopping": True})
+            return
         if self.path != "/api/search":
             self._respond(404, b"Not found", "text/plain")
             return
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            request = json.loads(self.rfile.read(length))
+            request = self._read_json()
             site, card = request["site"].strip(), request["card"].strip()
         except (ValueError, KeyError, AttributeError):
             self._json(400, {"error": "Invalid request: send 'site' and 'card'."})
