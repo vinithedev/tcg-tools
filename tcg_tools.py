@@ -1,11 +1,16 @@
-"""Search card prices and stock across online stores, all in a single file.
+"""TCG Tools: card game helpers in a single file.
+
+Pages:
+    /               home, choose a tool
+    /store-search   search card prices and stock across online stores
+    /showcase       build one image with the pictures of a card list
 
 Usage:
-    python card_search.py                    # opens the page in the browser
-    python card_search.py --port 9000 --no-browser
+    python tcg_tools.py                    # opens the page in the browser
+    python tcg_tools.py --port 9000 --no-browser
 
 The program starts a local server (reachable only from this machine) that
-serves the page and runs the store searches. A browser alone cannot read the
+serves the pages and runs the store searches. A browser alone cannot read the
 store pages because of CORS, so Python does that part.
 
 Supported stores share the same card game e-commerce platform
@@ -310,7 +315,7 @@ SHARED_CSS = r'''
   body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--background); color: var(--text); }
   .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; padding: 0 24px;
             background: var(--card); border-bottom: 1px solid var(--border); }
-  .topbar .brand { font-weight: 700; padding: 14px 0; }
+  .topbar .brand { font-weight: 700; padding: 14px 0; color: var(--text); text-decoration: none; }
   .topbar nav { display: flex; gap: 4px; }
   .topbar nav a { color: var(--muted); text-decoration: none; padding: 14px 12px; border-bottom: 2px solid transparent; }
   .topbar nav a:hover { color: var(--text); }
@@ -331,16 +336,62 @@ SHARED_CSS = r'''
   .hidden { display: none; }
 '''
 
-NAV_LINKS = [("/", "Store search"), ("/showcase", "Showcase")]
+APP_NAME = "TCG Tools"
+NAV_LINKS = [("/store-search", "Store search"), ("/showcase", "Showcase")]
 
 
 def render_page(html: str, path: str) -> str:
-    """Fill in the shared style and the top menu, marking the current page."""
+    """Fill in the shared style and the top menu, marking the current page.
+
+    The app name is added to the end of every page title ("Card search | TCG Tools").
+    """
     links = "".join(
         f'<a href="{href}"{" class=\"active\"" if href == path else ""}>{label}</a>' for href, label in NAV_LINKS
     )
-    nav = f'<header class="topbar"><span class="brand">Card tools</span><nav>{links}</nav></header>'
-    return html.replace("/*SHARED_CSS*/", SHARED_CSS).replace("<!--NAV-->", nav)
+    nav = f'<header class="topbar"><a class="brand" href="/">{APP_NAME}</a><nav>{links}</nav></header>'
+    return (
+        html.replace("/*SHARED_CSS*/", SHARED_CSS)
+        .replace("<!--NAV-->", nav)
+        .replace("</title>", f" | {APP_NAME}</title>", 1)
+    )
+
+
+HOME_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+/*SHARED_CSS*/
+  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .tool { display: block; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px;
+          color: var(--text); text-decoration: none; }
+  .tool:hover { border-color: var(--accent); background: var(--hover); }
+  .tool h2 { color: var(--accent); }
+  .tool p { margin: 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>TCG Tools</h1>
+  <p class="hint">Choose a tool.</p>
+  <div class="tools">
+    <a class="tool" href="/store-search">
+      <h2>Store search</h2>
+      <p>Search the price and stock of a card list across online stores, and compare with the Liga minimum.</p>
+    </a>
+    <a class="tool" href="/showcase">
+      <h2>Showcase</h2>
+      <p>Build one image with the pictures and quantities of a card list, ready to share as a want list.</p>
+    </a>
+  </div>
+</main>
+</body>
+</html>
+'''
+
 
 
 SEARCH_PAGE = r'''<!DOCTYPE html>
@@ -916,9 +967,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.split("?")[0]
-        pages = {"/": SEARCH_PAGE, "/index.html": SEARCH_PAGE, "/showcase": SHOWCASE_PAGE}
+        pages = {"/": HOME_PAGE, "/index.html": HOME_PAGE, "/store-search": SEARCH_PAGE, "/showcase": SHOWCASE_PAGE}
         if path in pages:
-            html = render_page(pages[path], "/" if pages[path] is SEARCH_PAGE else path)
+            html = render_page(pages[path], path)
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
         else:
             self._respond(404, b"Not found", "text/plain")
@@ -973,7 +1024,7 @@ def main() -> None:
             webbrowser.open(url)
         return
 
-    print("Card search")
+    print(APP_NAME)
     print(f"The page opens in the browser at {url}")
     print("To quit, close this window (or press Ctrl+C).")
     if not args.no_browser:
