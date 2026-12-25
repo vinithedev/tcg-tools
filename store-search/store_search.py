@@ -513,6 +513,8 @@ function renderResults() {
 const LIGA_SITES = {
   magic: { label: "Magic", base: "https://www.ligamagic.com.br/" },
   onepiece: { label: "One Piece", base: "https://www.ligaonepiece.com.br/" },
+  riftbound: { label: "Riftbound", base: "https://www.ligariftbound.com.br/" },
+  pokemon: { label: "Pokémon", base: "https://www.ligapokemon.com.br/" },
 };
 const ONE_PIECE_CODE = /\b(?:OP|ST|EB|PRB)\d{2}-\d{3}\b|\bP-\d{3}\b/i;
 

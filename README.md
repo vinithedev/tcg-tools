@@ -22,7 +22,7 @@ A ideia é pesquisar as lojas perto de você, onde dá para retirar as cartas se
 * Ele procura cada carta em cada loja e mostra:
   * o **menor preço de cada carta**, com a loja, a condição e a quantidade em estoque;
   * **todas as ofertas em estoque**, com edição, idioma, condição e extras (foil etc.), com filtro e ordenação por coluna.
-* Para cada carta há um link para abrir a busca na LigaMagic e um campo para você digitar o **preço mínimo da Liga**. O programa mostra a **diferença entre a loja e a Liga**, para você comparar com o valor do frete. O mínimo digitado fica salvo no navegador.
+* Para cada carta há um link para abrir a busca na Liga (Magic, One Piece, Riftbound ou Pokémon, à sua escolha) e um campo para você digitar o **preço mínimo da Liga**. O programa mostra a **diferença entre a loja e a Liga**, para você comparar com o valor do frete. O mínimo digitado fica salvo no navegador.
 * Funciona com lojas que usam a mesma plataforma de e-commerce de cartas (páginas `?view=ecom/itens` e `?view=ecom/item`). Ele respeita o `robots.txt` de cada loja e espera entre um pedido e outro, para não sobrecarregar as lojas.
 
 Ele não pode ficar no site porque precisa abrir as páginas das lojas, e um site comum não tem permissão para isso (CORS). Por isso roda no seu computador.
