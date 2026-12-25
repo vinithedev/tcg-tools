@@ -231,3 +231,6 @@ card-images/
 # Website built by "python tcg_tools.py --build-site _site" (and the copy the workflow keeps)
 _site/
 previous-data/
+
+# Each user's own lists in the store search
+store-search/saved-lists.json

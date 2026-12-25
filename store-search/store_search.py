@@ -13,6 +13,10 @@ The program starts a local server (reachable only from this machine) that serves
 and runs the searches. A browser alone cannot read the store pages because of CORS, so
 Python does that part.
 
+The store and card lists are kept in saved-lists.json, next to this file. Change them with
+the "Save lists" button on the page or by editing the file; delete it to go back to the
+default lists.
+
 Supported stores share the same card game e-commerce platform
 (``?view=ecom/itens`` and ``?view=ecom/item`` pages).
 
@@ -22,6 +26,7 @@ Dependencies: pip install requests beautifulsoup4 protego
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -30,6 +35,7 @@ import time
 import webbrowser
 from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -338,11 +344,60 @@ SHARED_CSS = r'''
 
 APP_NAME = "Store search"
 
+# =============================================================================
+# Saved lists
+# =============================================================================
+# Each user's own store and card lists, out of git.
 
-def render_page(html: str) -> str:
-    """Fill in the shared style and the top bar."""
+LISTS_FILE = Path(__file__).resolve().parent / "saved-lists.json"
+DEFAULT_LISTS = {
+    "sites": [
+        "https://www.epicone.com.br",
+        "https://www.epicgamesantos.com.br",
+        "https://www.bolovogames.com.br",
+        "https://www.arenageektcg.com.br",
+    ],
+    "cards": ["counterspell", "dispel"],
+}
+
+
+def clean_lists(data: object) -> dict[str, list[str]]:
+    """Check the lists and drop blank and repeated lines; raises ValueError if malformed."""
+    lists = {}
+    for key in DEFAULT_LISTS:
+        values = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            raise ValueError(f'"{key}" must be a list of texts')
+        lists[key] = list(dict.fromkeys(v.strip() for v in values if v.strip()))
+    return lists
+
+
+def save_lists(lists: dict[str, list[str]]) -> None:
+    LISTS_FILE.write_text(json.dumps(lists, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_lists() -> tuple[dict[str, list[str]], str]:
+    """The saved lists (the defaults if there is no file) and a message if the file is unusable."""
+    try:
+        return clean_lists(json.loads(LISTS_FILE.read_text(encoding="utf-8-sig"))), ""
+    except FileNotFoundError:
+        return DEFAULT_LISTS, ""
+    except (OSError, ValueError) as e:
+        return DEFAULT_LISTS, f"Could not read {LISTS_FILE.name}, showing the default lists: {e}"
+
+
+def render_page(page: str) -> str:
+    """Fill in the shared style, the top bar and the saved lists."""
     nav = f'<header class="topbar"><a class="brand" href="/">{APP_NAME}</a></header>'
-    return html.replace("/*SHARED_CSS*/", SHARED_CSS).replace("<!--NAV-->", nav)
+    lists, problem = load_lists()
+    page = page.replace("/*SHARED_CSS*/", SHARED_CSS).replace("<!--NAV-->", nav)
+    values = {
+        "SITES": "\n".join(lists["sites"]),
+        "CARDS": "\n".join(lists["cards"]),
+        "LISTS_PROBLEM": problem,
+    }
+    # One pass, so that text inside a list is never taken for a placeholder.
+    return re.sub(r"<!--(SITES|CARDS|LISTS_PROBLEM)-->", lambda m: html.escape(values[m[1]]), page)
 
 
 SEARCH_PAGE = r'''<!DOCTYPE html>
@@ -386,20 +441,18 @@ SEARCH_PAGE = r'''<!DOCTYPE html>
     <div class="inputs">
       <div>
         <label for="sites">Sites <span class="hint">one per line</span></label>
-        <textarea id="sites" spellcheck="false">https://www.epicone.com.br
-https://www.epicgamesantos.com.br
-https://www.bolovogames.com.br
-https://www.arenageektcg.com.br</textarea>
+        <textarea id="sites" spellcheck="false" autocomplete="off"><!--SITES--></textarea>
       </div>
       <div>
         <label for="cards">Cards <span class="hint">one per line, full or partial name</span></label>
-        <textarea id="cards" spellcheck="false">counterspell
-dispel</textarea>
+        <textarea id="cards" spellcheck="false" autocomplete="off"><!--CARDS--></textarea>
       </div>
     </div>
     <div class="actions">
       <button id="search">Search</button>
       <button id="stop" class="secondary hidden">Stop</button>
+      <button id="save-lists" class="secondary" title="Keep these sites and cards for the next time">Save lists</button>
+      <span id="save-status" class="hint"><!--LISTS_PROBLEM--></span>
       <progress id="progress" class="hidden" value="0" max="1"></progress>
       <span id="status"></span>
     </div>
@@ -674,7 +727,26 @@ async function searchAll() {
   $("progress").classList.add("hidden");
 }
 
+async function saveLists() {
+  const lists = { sites: uniqueLines($("sites").value), cards: uniqueLines($("cards").value) };
+  $("save-lists").disabled = true;
+  try {
+    const resp = await fetch("/api/lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lists),
+    });
+    const r = await resp.json();
+    $("save-status").textContent = r.error ? `Not saved: ${r.error}` : "Lists saved.";
+  } catch (e) {
+    $("save-status").textContent = `Not saved: ${e.message}`;
+  }
+  $("save-lists").disabled = false;
+}
+
 $("search").addEventListener("click", searchAll);
+$("save-lists").addEventListener("click", saveLists);
+["sites", "cards"].forEach((id) => $(id).addEventListener("input", () => { $("save-status").textContent = ""; }));
 $("stop").addEventListener("click", () => { stopRequested = true; $("status").textContent = "Stopping after the current search…"; });
 $("filter").addEventListener("input", renderResults);
 document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("click", () => {
@@ -713,7 +785,25 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._respond(404, b"Not found", "text/plain")
 
+    def _save_lists(self) -> None:
+        # Other websites cannot send JSON here (CORS), so they cannot change the lists.
+        if self.headers.get_content_type() != "application/json":
+            self._json(415, {"error": "Send the lists as application/json."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            save_lists(clean_lists(json.loads(self.rfile.read(length))))
+        except ValueError as e:
+            self._json(400, {"error": f"Invalid lists: {e}"})
+        except OSError as e:
+            self._json(500, {"error": f"Could not write {LISTS_FILE.name}: {e}"})
+        else:
+            self._json(200, {"error": None})
+
     def do_POST(self) -> None:
+        if self.path == "/api/lists":
+            self._save_lists()
+            return
         if self.path != "/api/search":
             self._respond(404, b"Not found", "text/plain")
             return
@@ -768,6 +858,12 @@ def main() -> None:
         if not args.no_browser:
             webbrowser.open(url)
         return
+
+    if not LISTS_FILE.exists():  # so that it can also be edited by hand
+        try:
+            save_lists(DEFAULT_LISTS)
+        except OSError as e:
+            print(f"Could not create {LISTS_FILE.name}: {e}")
 
     print(APP_NAME)
     print(f"The page opens in the browser at {url}")

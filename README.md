@@ -19,6 +19,7 @@ A ideia é pesquisar as lojas perto de você, onde dá para retirar as cartas se
 ### O que ele faz
 
 * Você informa as lojas (uma por linha) e a lista de cartas (uma por linha; o nome pode ser completo ou parcial).
+* O botão **Save lists** guarda as duas listas para a próxima vez, no arquivo `saved-lists.json`, na pasta `store-search`. Você também pode editar esse arquivo à mão. Para voltar às listas padrão, apague o arquivo.
 * Ele procura cada carta em cada loja e mostra:
   * o **menor preço de cada carta**, com a loja, a condição e a quantidade em estoque;
   * **todas as ofertas em estoque**, com edição, idioma, condição e extras (foil etc.), com filtro e ordenação por coluna.
