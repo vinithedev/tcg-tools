@@ -1,12 +1,14 @@
 """TCG Tools: Magic and One Piece helpers in a single file.
 
+/ is the home page, with a button for each of the others.
+
 On this computer (python tcg_tools.py):
     /op-top-decks   OP Top Decks: One Piece decks that topped Large Official tournaments, by leader
-    /store-search   Store search: price and stock of a card list across online stores
+    /store-search   Store search (BR Only): price and stock of a card list across online stores
 
 On the website (GitHub Pages, made by --build-site):
-    /metagame       Metagame: win rates of the archetypes in MTGO Challenges (the home page)
-    /want-list      Want list image: one picture of the cards you are looking for, to send
+    /mtgo-meta      MTGO Meta: win rates of the archetypes in MTGO Challenges
+    /mtg-want-gen   MTG Want Gen: one picture of the cards you are looking for, to send
 
 Both menus have the four pages. In the place where a page does not work, a preview is shown
 instead: a notice of where to use it and a screenshot (from the screenshots folder).
@@ -27,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -1359,31 +1362,41 @@ SHARED_CSS = r'''
 '''
 
 APP_NAME = "TCG Tools"
-# Where each page works: only on a computer, or on the website. The menus have them all,
-# starting with the ones that work there; the others are previews (see preview_page).
-LOCAL_NAV = [("/op-top-decks", "OP Top Decks"), ("/store-search", "Store search")]
-SITE_NAV = [("/metagame", "Metagame"), ("/want-list", "Want list image")]
+# The menu and the home page's buttons, in this order, on a computer and on the website.
+NAV_LINKS = [
+    ("/mtgo-meta", "MTGO Meta"),
+    ("/mtg-want-gen", "MTG Want Gen"),
+    ("/store-search", "Store search (BR Only)"),
+    ("/op-top-decks", "OP Top Decks"),
+]
+# Where each page works. In the other place it is a preview (see preview_page).
+LOCAL_PAGES = {"/op-top-decks", "/store-search"}
+SITE_PAGES = {"/mtgo-meta", "/mtg-want-gen"}
 ACTIVE_LINK = ' class="active"'
 # The website's pages as files. Links between them are relative, because the site lives in
 # a folder (https://user.github.io/tcg-tools/).
 SITE_FILES = {
-    "/metagame": "./",  # the home page (index.html)
-    "/want-list": "want-list.html",
+    "/": "./",  # index.html
+    "/mtgo-meta": "mtgo-meta.html",
+    "/mtg-want-gen": "mtg-want-gen.html",
     "/op-top-decks": "op-top-decks.html",
     "/store-search": "store-search.html",
 }
 # What search engines (and link previews in messaging apps) show for each page of the website.
 SITE_META = {
-    "/metagame": ("MTGO Challenge metagame: win rates of every deck",
+    "/": ("TCG Tools: free helpers for Magic and One Piece card game players",
+          "MTGO Challenge win rates, pictures of your want list, One Piece decks that topped large "
+          "tournaments, and card prices across Brazilian stores."),
+    "/mtgo-meta": ("MTGO Challenge metagame: win rates of every deck",
           "Win rates, play rates and matchups of the decks in the MTGO Challenges of FORMATS, "
           "over the last 30, 60 or 90 days, with sample decklists. Updated every day."),
-    "/want-list": ("Want list image: your Magic card list as one picture",
+    "/mtg-want-gen": ("MTG Want Gen: your Magic card list as one picture",
                    "Paste the Magic: The Gathering cards you are looking for and get one picture of them, "
                    "with how many of each, to send in messaging apps instead of a list in text."),
     "/op-top-decks": ("OP Top Decks: One Piece decks that topped large tournaments",
                       "Preview of a free program for your computer that lists the One Piece Card Game decks "
                       "that topped Large Official tournaments, by leader."),
-    "/store-search": ("Store search: card prices across Brazilian stores",
+    "/store-search": ("Store search (BR Only): card prices across Brazilian stores",
                       "Preview of a free program for your computer that compares the price and stock of a "
                       "card list across online stores in Brazil."),
 }
@@ -1424,18 +1437,18 @@ SW_REGISTER = ("<script>if ('serviceWorker' in navigator) "
                "navigator.serviceWorker.register('sw.js').catch(() => {});</script>\n")
 
 
-def render_page(html: str, path: str, nav_links: list[tuple[str, str]], static: bool = False, meta: str = "") -> str:
+def render_page(html: str, path: str, static: bool = False, meta: str = "") -> str:
     """Fill in the shared style and the top menu, marking the current page.
 
-    The app name is added to the end of every page title ("Want list image | TCG Tools").
+    The app name is added to the end of every page title ("MTG Want Gen | TCG Tools").
     static: the website's copy, with links between files and the metagame reading files.
     meta: tags added after the title (the website's search engine metadata).
     """
     def href(p: str) -> str:
-        return SITE_FILES.get(p, "./") if static else p
+        return SITE_FILES[p] if static else p
 
     links = "".join(
-        f'<a href="{href(p)}"{ACTIVE_LINK if p == path else ""}>{label}</a>' for p, label in nav_links
+        f'<a href="{href(p)}"{ACTIVE_LINK if p == path else ""}>{label}</a>' for p, label in NAV_LINKS
     )
     nav = f'<header class="topbar"><a class="brand" href="{href("/")}">{APP_NAME}</a><nav>{links}</nav></header>'
     if static:
@@ -1450,14 +1463,14 @@ def render_page(html: str, path: str, nav_links: list[tuple[str, str]], static: 
     )
 
 
-# Want list image: turns a want list into one picture of the cards (from Scryfall,
+# MTG Want Gen: turns a want list into one picture of the cards (from Scryfall,
 # which allows browser access) with the quantity of each, to send instead of a text list.
 WANT_LIST_PAGE = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Want list image</title>
+<title>MTG Want Gen</title>
 <style>
 /*SHARED_CSS*/
   main { max-width: 1280px; }
@@ -1473,7 +1486,7 @@ WANT_LIST_PAGE = r'''<!DOCTYPE html>
 <body>
 <!--NAV-->
 <main>
-  <h1>Want list image</h1>
+  <h1>MTG Want Gen</h1>
   <p class="lede">Paste the cards you are looking for and get one picture of them, with how many of each, ready to send in messaging apps or anywhere else instead of a list in text.</p>
   <section class="panel">
     <label for="list">List <span class="hint">one card per line, quantity first (e.g. "4 Counterspell"); Magic only, English names</span></label>
@@ -1725,7 +1738,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MTGO Challenge metagame</title>
+<title>MTGO Challenge Metagame</title>
 <style>
 /*SHARED_CSS*/
   main { max-width: 1280px; }
@@ -1833,7 +1846,7 @@ METAGAME_PAGE = r'''<!DOCTYPE html>
 <body>
 <!--NAV-->
 <main>
-  <h1>Challenge metagame</h1>
+  <h1>MTGO Challenge Metagame</h1>
 
   <section class="panel">
     <div class="controls">
@@ -2801,7 +2814,7 @@ STORE_SEARCH_PAGE = r'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Store search</title>
+<title>Store search (BR Only)</title>
 <style>
 /*SHARED_CSS*/
   .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -3154,8 +3167,11 @@ document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("cl
 </body>
 </html>
 '''
+
 # Keeps Scryfall's card pictures and mana symbols on the visitor's computer, so a card
-# seen once is not downloaded again (the browser's own cache may drop it sooner).
+# seen once is not downloaded again (the browser's own cache may drop it sooner). It also
+# asks for the current version of each page: GitHub Pages lets browsers reuse a page for 10
+# minutes, which right after a change mixed old and new pages (menus with missing links).
 SERVICE_WORKER = r'''// Card pictures and mana symbols from Scryfall, kept on this computer.
 const CACHE = 'scryfall-v1';
 const HOSTS = ['cards.scryfall.io', 'svgs.scryfall.io'];
@@ -3165,6 +3181,10 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (ev) => ev.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (ev) => {
   const req = ev.request;
+  if (req.mode === 'navigate') {
+    ev.respondWith(fetch(new Request(req, { cache: 'no-cache' })).catch(() => fetch(req)));
+    return;
+  }
   if (req.method !== 'GET' || !HOSTS.includes(new URL(req.url).hostname)) return;
   ev.respondWith(fromCache(req));
 });
@@ -3194,12 +3214,75 @@ async function trim(cache) {
 '''
 
 PAGES = {
-    "/metagame": METAGAME_PAGE,
-    "/want-list": WANT_LIST_PAGE,
+    "/mtgo-meta": METAGAME_PAGE,
+    "/mtg-want-gen": WANT_LIST_PAGE,
     "/op-top-decks": OP_TOP_DECKS_PAGE,
     "/store-search": STORE_SEARCH_PAGE,
 }
 PAGE_ALIASES = {"/index.html": "/"}
+
+HOME_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic and One Piece card game tools</title>
+<style>
+/*SHARED_CSS*/
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .tiles { grid-template-columns: 1fr 1fr; } }
+  .tile { display: flex; flex-direction: column; overflow: hidden; background: var(--card); color: var(--text);
+          border: 1px solid var(--border); border-radius: 12px; text-decoration: none; transition: border-color .15s, transform .15s; }
+  .tile:hover, .tile:focus-visible { border-color: var(--accent); transform: translateY(-3px); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .tile span { padding: 0 12px 12px; color: var(--muted); font-size: 13px; }
+  .tile b { padding: 10px 12px 2px; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile:hover, .tile:focus-visible { transform: none; } }
+</style>
+<script>
+// The metagame used to be here: its older addresses (#pauper, #pauper/ruby-storm) still work.
+function openMetagame() {
+  if (location.hash.length > 1) location.replace("<!--META-->" + location.hash);
+}
+openMetagame();
+addEventListener("hashchange", openMetagame);
+</script>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>Choose a tool</h1>
+  <div class="tiles"><!--TILES--></div>
+</main>
+</body>
+</html>
+'''
+# The picture of each button is home-images/<page>.<any image extension>, such as
+# home-images/mtgo-meta.svg. To change one, replace the file (keep only one per page).
+HOME_IMAGES_DIR = Path(__file__).resolve().parent / "home-images"
+HOME_TEXT = {
+    "/mtgo-meta": "Win rates and matchups of every deck in the MTGO Challenges",
+    "/mtg-want-gen": "Turn the list of cards you want into one picture to send",
+    "/op-top-decks": "One Piece decks that topped large tournaments, by leader",
+    "/store-search": "Compare card prices and stock across Brazilian stores",
+}
+
+
+def home_image(path: str) -> str:
+    """The file name of a page's picture on the home page ("" if there is none)."""
+    return next((p.name for p in sorted(HOME_IMAGES_DIR.glob(f"{path[1:]}.*"))), "")
+
+
+def home_page(static: bool = False) -> str:
+    tiles = []
+    for path, label in NAV_LINKS:
+        name = home_image(path)
+        image = f'<img src="home-images/{name}" alt="" width="640" height="360">' if name else ""
+        tiles.append(f'\n    <a class="tile" href="{path}">{image}<b>{label}</b><span>{HOME_TEXT[path]}</span></a>')
+    return (HOME_PAGE.replace("<!--TILES-->", "".join(tiles) + "\n  ")
+            .replace("<!--META-->", SITE_FILES["/mtgo-meta"] if static else "/mtgo-meta"))
+
 
 # Shown where a page does not work: a notice and a screenshot of it.
 PREVIEW_PAGE = r'''<!DOCTYPE html>
@@ -3233,17 +3316,17 @@ PREVIEW_PAGE = r'''<!DOCTYPE html>
 SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots"
 # Each screenshot's file, and the README section on how to use the pages that need a computer.
 SCREENSHOTS = {
-    "/metagame": "metagame.png",
-    "/want-list": "want-list.png",
+    "/mtgo-meta": "mtgo-meta.png",
+    "/mtg-want-gen": "mtg-want-gen.png",
     "/op-top-decks": "op-top-decks.png",
     "/store-search": "store-search.png",
 }
-README_SECTIONS = {"/op-top-decks": "op-top-decks-one-piece", "/store-search": "store-search-brazil"}
+README_SECTIONS = {"/op-top-decks": "op-top-decks-one-piece", "/store-search": "store-search-br-only"}
 
 
 def preview_page(path: str) -> str:
     """The preview of a page, for the place where it does not work."""
-    label = dict(LOCAL_NAV + SITE_NAV)[path]
+    label = dict(NAV_LINKS)[path]
     if path in README_SECTIONS:
         guide = f"https://github.com/{REPOSITORY}#{README_SECTIONS[path]}"
         notice = (f"<p><b>This is only a preview.</b> {label} does not work on this website: it only works "
@@ -3257,13 +3340,14 @@ def preview_page(path: str) -> str:
     return (PREVIEW_PAGE.replace("<!--CREDIT-->", credit).replace("<!--LABEL-->", label).replace("<!--NOTICE-->", notice)
             .replace("<!--IMAGE-->", SCREENSHOTS[path]))
 
+
 # =============================================================================
 # Local server
 # =============================================================================
 
 
 class Handler(BaseHTTPRequestHandler):
-    working, previews = LOCAL_NAV, SITE_NAV  # --site-pages swaps them
+    previews = SITE_PAGES  # --site-pages changes it
 
     def _respond(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
@@ -3280,17 +3364,19 @@ class Handler(BaseHTTPRequestHandler):
         path, query = parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}
         path = PAGE_ALIASES.get(path, path)
         if path == "/":
-            path = self.working[0][0]
-        if path in PAGES:
-            preview = path in dict(self.previews)
-            html = render_page(preview_page(path) if preview else PAGES[path], path, self.working + self.previews)
+            self._respond(200, render_page(home_page(), path).encode("utf-8"), "text/html; charset=utf-8")
+        elif path in PAGES:
+            preview = path in self.previews
+            html = render_page(preview_page(path) if preview else PAGES[path], path)
             if path == "/store-search" and not preview:
                 html = fill_lists(html)
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/sw.js":
             self._respond(200, SERVICE_WORKER.encode("utf-8"), "text/javascript; charset=utf-8")
         elif path.removeprefix("/screenshots/") in SCREENSHOTS.values():
-            self._screenshot(path.removeprefix("/screenshots/"))
+            self._image(SCREENSHOTS_DIR / path.removeprefix("/screenshots/"))
+        elif path.startswith("/home-images/") and path.removeprefix("/home-images/") in map(home_image, PAGES):
+            self._image(HOME_IMAGES_DIR / path.removeprefix("/home-images/"))
         elif path.startswith("/api/metagame/"):
             self._metagame_get(path.removeprefix("/api/metagame/"), query)
         elif path == "/api/op-top-decks":
@@ -3300,9 +3386,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._respond(404, b"Not found", "text/plain")
 
-    def _screenshot(self, name: str) -> None:
+    def _image(self, file: Path) -> None:
         try:
-            self._respond(200, (SCREENSHOTS_DIR / name).read_bytes(), "image/png")
+            self._respond(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
         except OSError:
             self._respond(404, b"Not found", "text/plain")
 
@@ -3482,9 +3568,9 @@ class ExclusiveServer(ThreadingHTTPServer):
 # Website (GitHub Pages)
 # =============================================================================
 # `python tcg_tools.py --build-site _site` downloads what is new for every format, then
-# writes the pages (the Metagame as the home page, and the Want list image) and the
-# metagame data as plain files. A GitHub workflow runs it every
-# day (.github/workflows/metagame.yml).
+# writes the pages (the home page, MTGO Meta, MTG Want Gen, and previews of the others) and
+# the metagame data as plain files. A GitHub workflow runs it every day
+# (.github/workflows/metagame.yml).
 
 def best_runs(data: dict) -> list[list]:
     """Each archetype's sample decklist: its best run in the period, picked as the page does."""
@@ -3573,16 +3659,18 @@ def build_site(out: Path, update: bool = True) -> int:
     _write_json(data_dir / "formats.json", {"formats": shown, "downloaded": shown, "updated": stamp})
 
     (out / "screenshots").mkdir(exist_ok=True)
+    (out / "home-images").mkdir(exist_ok=True)
     for page, file in SITE_FILES.items():
-        html = PAGES[page]
-        if page in dict(LOCAL_NAV):
+        if page != "/" and home_image(page):
+            shutil.copy(HOME_IMAGES_DIR / home_image(page), out / "home-images")
+        html = home_page(static=True) if page == "/" else PAGES[page]
+        if page in LOCAL_PAGES:
             html = preview_page(page)
             shutil.copy(SCREENSHOTS_DIR / SCREENSHOTS[page], out / "screenshots")
         name = "index.html" if file == "./" else file
-        (out / name).write_text(render_page(html, page, SITE_NAV + LOCAL_NAV, static=True, meta=site_meta(page, shown)),
-                                encoding="utf-8")
+        (out / name).write_text(render_page(html, page, static=True, meta=site_meta(page, shown)), encoding="utf-8")
     # The list of pages for search engines (give its address in Google Search Console).
-    # The views inside the Metagame (#pauper, #pauper/ruby-storm) are one page to them.
+    # The views inside MTGO Meta (#pauper, #pauper/ruby-storm) are one page to them.
     urls = "".join(f"  <url><loc>{site_url(p)}</loc>"
                    f"<lastmod>{stamp[:10]}</lastmod></url>\n" for p in SITE_FILES)
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -3605,7 +3693,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     parser.add_argument("--site-pages", action="store_true",
-                        help="make the website's pages (Metagame and Want list image) work here, not the local ones")
+                        help="make the website's pages (MTGO Meta and MTG Want Gen) work here, not the local ones")
     parser.add_argument("--build-site", metavar="DIR",
                         help="download what is new for every format, then write the website to DIR")
     parser.add_argument("--no-update", action="store_true",
@@ -3619,7 +3707,7 @@ def main() -> None:
         sys.exit(build_site(Path(args.build_site), update=not args.no_update))
 
     if args.site_pages:
-        Handler.working, Handler.previews = SITE_NAV, LOCAL_NAV
+        Handler.previews = LOCAL_PAGES
 
     url = f"http://localhost:{args.port}"
     try:

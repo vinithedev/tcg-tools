@@ -4,9 +4,9 @@
 
 https://vinithedev.github.io/tcg-tools/
 
-* **Metagame**: MTGO Challenge win rates (non-mirror) for every format, from the [Videre Project API](https://videreproject.com), updated every day
-* **Want list image**: paste the cards you are looking for and get one picture of them, to send in messaging apps instead of a list in text
-* **OP Top Decks** and **Store search**: only a preview on the website; to use them, run the program on your computer (see below)
+* **MTGO Meta**: MTGO Challenge win rates (non-mirror) for every format, from the [Videre Project API](https://videreproject.com), updated every day
+* **MTG Want Gen**: paste the cards you are looking for and get one picture of them, to send in messaging apps instead of a list in text
+* **OP Top Decks** and **Store search (BR Only)**: only a preview on the website; to use them, run the program on your computer (see below)
 
 ## OP Top Decks (One Piece)
 
@@ -24,9 +24,9 @@ pip install -r requirements.txt
 python tcg_tools.py
 ```
 
-The program opens in the browser at http://localhost:8765, with **OP Top Decks** and **Store search** working. The Metagame and the Want list image appear there as previews, with links to the website.
+The program opens in the browser at http://localhost:8765, with **OP Top Decks** and **Store search (BR Only)** working. **MTGO Meta** and **MTG Want Gen** appear there as previews, with links to the website.
 
-## Store search (Brazil)
+## Store search (BR Only)
 
 O Store search é uma página que **só funciona no seu computador** (no site há apenas uma prévia). Ele existe para **evitar pagar frete**.
 
@@ -58,4 +58,4 @@ Ele não pode ficar no site porque precisa abrir as páginas das lojas, e um sit
    python tcg_tools.py
    ```
 
-4. O programa abre no navegador, em http://localhost:8765. Escolha **Store search** no menu. Para sair, feche a janela do terminal.
+4. O programa abre no navegador, em http://localhost:8765. Escolha **Store search (BR Only)**. Para sair, feche a janela do terminal.
