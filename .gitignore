@@ -233,4 +233,7 @@ _site/
 previous-data/
 
 # Each user's own lists in the store search
-store-search/saved-lists.json
+data/saved-lists.json
+
+# Tournaments downloaded by OP Top Decks
+data/op-top-decks.json

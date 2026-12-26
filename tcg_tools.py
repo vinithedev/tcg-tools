@@ -1,20 +1,26 @@
-"""TCG Tools: Magic helpers in a single file.
+"""TCG Tools: Magic and One Piece helpers in a single file.
 
-Pages:
-    /               Metagame: win rates of the archetypes in MTGO Challenges
+On this computer (python tcg_tools.py):
+    /op-top-decks   OP Top Decks: One Piece decks that topped Large Official tournaments, by leader
+    /store-search   Store search: price and stock of a card list across online stores
+
+On the website (GitHub Pages, made by --build-site):
+    /metagame       Metagame: win rates of the archetypes in MTGO Challenges (the home page)
     /want-list      Want list image: one picture of the cards you are looking for, to send
+
+Both menus have the four pages. In the place where a page does not work, a preview is shown
+instead: a notice of where to use it and a screenshot (from the screenshots folder).
 
 Usage:
     python tcg_tools.py                    # opens the page in the browser
     python tcg_tools.py --port 9000 --no-browser
-    python tcg_tools.py --build-site _site # the website (GitHub Pages), with the metagame
-                                           # data as files
+    python tcg_tools.py --site-pages       # the website's pages working here, to try changes to them
+    python tcg_tools.py --build-site _site # the website, with the metagame data as files
 
 The program starts a local server (reachable only from this machine) that serves the
-pages and downloads the Challenge data. Store search is a separate program, in
-store-search/store_search.py.
+pages and does what a website cannot: read the stores and Egman Events.
 
-Dependencies: pip install requests
+Dependencies: pip install -r requirements.txt (OP Top Decks also needs Chrome or Edge)
 """
 
 from __future__ import annotations
@@ -23,17 +29,22 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
 import unicodedata
 import webbrowser
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from pathlib import Path
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import requests
+from bs4 import BeautifulSoup, Tag
+from protego import Protego
 
 # =============================================================================
 # Challenge metagame (Videre Project API)
@@ -851,6 +862,466 @@ def prefetch_card_images(card_ids: list[str]) -> None:
 
 
 # =============================================================================
+# One Piece top decks (Egman Events)
+# =============================================================================
+#
+# Egman Events' data is only available to its own page, so the program opens that page in
+# a hidden Chrome or Edge and keeps the tournaments it loads in data/op-top-decks.json.
+# That happens once a day, or with the page's "Update now" button; the filters use the
+# saved data.
+
+OP_TOURNAMENTS_PAGE = "https://deckbuilder.egmanevents.com/optcg/tournaments"
+OP_TOURNAMENTS_DATA = "/api/tournaments/optcg"  # requested by the page itself
+OP_CARDS_DATA = "/api/cards/optcg"
+OP_EVENT_TYPE = "Large Official Event"
+OP_TIMEOUT = 30_000  # milliseconds
+OP_DATA_PATH = Path(__file__).resolve().parent / "data" / "op-top-decks.json"  # out of git
+
+
+class OpDownloadError(RuntimeError):
+    """The tournaments could not be downloaded."""
+
+
+def launch_browser(p):
+    from playwright.sync_api import Error as PlaywrightError
+
+    for channel in ("chrome", "msedge"):
+        try:
+            return p.chromium.launch(channel=channel, headless=True)
+        except PlaywrightError:
+            continue
+    raise OpDownloadError("Could not start Chrome or Edge. One of them must be installed.")
+
+
+def fetch_op_tournaments() -> tuple[list[dict], list[dict]]:
+    """Open the tournaments page in a hidden browser and return the (tournaments, cards) it loads."""
+    # Imported here because only this page needs it: the rest, and the website, work without it.
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise OpDownloadError("Playwright is missing. Run: pip install -r requirements.txt") from e
+
+    try:
+        with sync_playwright() as p:
+            browser = launch_browser(p)
+            try:
+                page = browser.new_page(locale="en-US")
+                with (
+                    page.expect_response(lambda r: urlsplit(r.url).path == OP_TOURNAMENTS_DATA, timeout=OP_TIMEOUT) as tournaments,
+                    page.expect_response(lambda r: urlsplit(r.url).path == OP_CARDS_DATA, timeout=OP_TIMEOUT) as cards,
+                ):
+                    page.goto(OP_TOURNAMENTS_PAGE, wait_until="domcontentloaded", timeout=OP_TIMEOUT)
+                for response in (tournaments.value, cards.value):
+                    if not response.ok:
+                        raise OpDownloadError(f"Egman Events answered with HTTP {response.status}.")
+                return tournaments.value.json(), cards.value.json()
+            finally:
+                browser.close()
+    except PlaywrightError as e:
+        raise OpDownloadError(str(e).splitlines()[0]) from e
+
+
+def op_leader_label(code: str, names: dict[str, str]) -> str:
+    """"OP09-042" -> "OP09 Buggy", as the site shows it."""
+    return f"{code.split('-')[0]} {names[code]}" if code in names else code
+
+
+def op_format_number(name: str) -> int:
+    m = re.fullmatch(r"OP(\d+)", name)
+    return int(m[1]) if m else -1
+
+
+def build_op_data(tournaments: list[dict], cards: list[dict]) -> dict:
+    """Keep only what the page needs: the placed decks of the latest format's Large Official tournaments."""
+    names = {c["card_code"]: c["name"] for c in cards if c.get("category") == "Leader"}
+    decks = []
+    for t in tournaments:
+        if t.get("event_type") != OP_EVENT_TYPE or not t.get("start_date"):
+            continue
+        for r in t.get("tournament_results") or []:
+            if r.get("placement") is None or not r.get("deck_type"):
+                continue
+            decks.append({
+                "place": r["placement"],
+                "player": r.get("player_name") or "",
+                "code": r["deck_type"],
+                "deck": op_leader_label(r["deck_type"], names),
+                "event": t["tournament_name"].strip(),
+                "format": t.get("set_group") or "",
+                "date": t["start_date"][:10],
+                "players": t.get("player_count"),  # not every event has it
+                "link": next(iter(r.get("deck_list_url") or []), ""),
+            })
+    if not decks:
+        raise OpDownloadError("Egman Events returned no Large Official decks. Its data may have changed.")
+    latest = max((d["format"] for d in decks), key=op_format_number)
+    decks = [d for d in decks if d["format"] == latest]
+    return {
+        "updated": datetime.now().isoformat(timespec="seconds"),
+        "format": latest,
+        "leaders": sorted({op_leader_label(code, names) for code in names}),
+        "decks": decks,
+    }
+
+
+def read_op_data() -> dict | None:
+    try:
+        data = json.loads(OP_DATA_PATH.read_text(encoding="utf-8"))
+        return data if data["updated"] and data["format"] and data["decks"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None  # missing or damaged: download again
+
+
+op_data_lock = threading.Lock()  # one download at a time
+
+
+def op_top_decks_data(refresh: bool = False) -> dict:
+    """The saved data, downloaded again if it is not from today. If the download fails, older
+    data is returned with the reason in "problem"."""
+    with op_data_lock:
+        saved = read_op_data()
+        if saved and not refresh and saved["updated"][:10] == datetime.now().date().isoformat():
+            return saved
+        try:
+            data = build_op_data(*fetch_op_tournaments())
+        except (OpDownloadError, KeyError, TypeError, AttributeError) as e:
+            reason = str(e) if isinstance(e, OpDownloadError) else \
+                f"Egman Events' data is not in the expected format ({type(e).__name__}: {e})."
+            if not saved:
+                raise OpDownloadError(reason) from e
+            return {**saved, "problem": reason}
+        OP_DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        return data
+
+
+# =============================================================================
+# Store search
+# =============================================================================
+#
+# The price and stock of a card list across online stores, compared with the Liga minimum
+# (LigaMagic). Made for players in Brazil, to avoid paying for shipping: search the stores
+# near you and see whether it pays to buy there, a bit more expensive but without shipping,
+# or to buy on LigaMagic, cheaper but paying for shipping.
+#
+# A browser alone cannot read the store pages because of CORS, so Python does that part.
+# Supported stores share the same card game e-commerce platform (``?view=ecom/itens`` and
+# ``?view=ecom/item`` pages).
+
+STORE_USER_AGENT = "scrape-tcg/0.1 (+personal use)"
+STORE_TIMEOUT = 30
+REQUEST_DELAY = 1.0  # seconds between requests to the same site (0 to disable)
+MAX_ITEMS_PER_SEARCH = 10  # how many card pages to open when a search returns a list
+RATE_LIMIT_RETRIES = 2  # retries after the store answers 429 (Too Many Requests)
+RATE_LIMIT_WAIT = 20  # seconds to wait after a 429 when the store does not say how long
+RATE_LIMIT_DELAY = 3.0  # per-site delay used from then on for a store that sent a 429
+
+
+class BlockedError(RuntimeError):
+    """The site (Cloudflare) refused access."""
+
+
+class UnsupportedPlatformError(RuntimeError):
+    """The site does not use the supported store platform."""
+
+
+class RateLimitedError(RuntimeError):
+    """The store kept answering 429 (Too Many Requests)."""
+
+
+@dataclass
+class Offer:
+    card: str
+    store: str
+    link: str
+    edition: str
+    language: str
+    condition: str
+    extras: str
+    price: float
+    quantity: int
+
+
+def site_origin(url: str) -> str:
+    """'https://www.store.com.br/?view=ecom/home' -> 'https://www.store.com.br'."""
+    if "://" not in url:
+        url = "https://" + url
+    parts = urlsplit(url.strip())
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def store_name(url: str) -> str:
+    host = urlsplit(site_origin(url)).netloc
+    return host.removeprefix("www.")
+
+
+class SiteClient:
+    """Fetches pages while respecting robots.txt and a short per-site delay."""
+
+    def __init__(self, user_agent: str = STORE_USER_AGENT, delay: float = REQUEST_DELAY) -> None:
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": user_agent, "Accept-Language": "pt-BR,pt;q=0.9"})
+        self.delay = delay
+        self._robots: dict[str, Protego] = {}
+        self._last_request: dict[str, float] = {}
+        self._site_delay: dict[str, float] = {}  # slower delay for stores that sent a 429
+
+    def _robots_for(self, origin: str) -> Protego:
+        if origin not in self._robots:
+            try:
+                resp = self.session.get(urljoin(origin, "/robots.txt"), timeout=STORE_TIMEOUT)
+                text = resp.text if resp.ok else ""
+            except requests.RequestException:
+                text = ""
+            self._robots[origin] = Protego.parse(text)
+        return self._robots[origin]
+
+    def _wait_turn(self, origin: str) -> None:
+        delay = self._site_delay.get(origin, self.delay)
+        remaining = delay - (time.monotonic() - self._last_request.get(origin, 0))
+        if remaining > 0:
+            time.sleep(remaining)
+        self._last_request[origin] = time.monotonic()
+
+    def get(self, url: str, params: dict | None = None) -> tuple[BeautifulSoup, str]:
+        """Download the page and return (html, final url after redirects)."""
+        origin = site_origin(url)
+        full_url = requests.Request("GET", url, params=params).prepare().url
+        if not self._robots_for(origin).can_fetch(full_url, self.session.headers["User-Agent"]):
+            raise PermissionError(f"robots.txt does not allow access to {full_url}")
+
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            self._wait_turn(origin)
+            resp = self.session.get(url, params=params, timeout=STORE_TIMEOUT)
+            if resp.status_code != 429:
+                break
+            # Too many requests: slow down for this store and wait before retrying.
+            self._site_delay[origin] = max(RATE_LIMIT_DELAY, self._site_delay.get(origin, self.delay))
+            if attempt == RATE_LIMIT_RETRIES:
+                raise RateLimitedError(
+                    f"{store_name(origin)} is limiting requests (HTTP 429). Wait a few minutes and try again."
+                )
+            retry_after = resp.headers.get("Retry-After", "")
+            time.sleep(min(int(retry_after), 60) if retry_after.isdigit() else RATE_LIMIT_WAIT)
+
+        if resp.status_code in (403, 503) and "cloudflare" in resp.headers.get("server", "").lower():
+            raise BlockedError(
+                f"Cloudflare blocked access to {origin} (HTTP {resp.status_code}). "
+                "The site does not accept automated clients on this page."
+            )
+        resp.raise_for_status()
+        if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
+            resp.encoding = resp.apparent_encoding or "utf-8"
+        return BeautifulSoup(resp.text, "html.parser"), resp.url
+
+
+# --- store page parsing --------------------------------------------------------
+# The column labels ("preço", "estoque", "edição"...) and the search parameters
+# ("busca", "txt_estoque"...) come from the stores' own pages, so they stay in
+# Portuguese.
+
+def _cell_text(cell: Tag) -> str:
+    """Cell text without the mobile label and the tooltip."""
+    copy = BeautifulSoup(str(cell), "html.parser")
+    for extra in copy.select(".title-mobile, .tooltip"):
+        extra.decompose()
+    return copy.get_text(" ", strip=True)
+
+
+def _cell_label(cell: Tag) -> str:
+    label = cell.find("div", class_="title-mobile")
+    return label.get_text(strip=True).lower() if label else ""
+
+
+def _parse_price(text: str) -> float | None:
+    values = re.findall(r"R\$\s*([\d.]+,\d{2})", text)
+    if not values:
+        return None
+    return float(values[-1].replace(".", "").replace(",", "."))
+
+
+def _parse_quantity(text: str) -> int:
+    number = re.search(r"\d+", text)
+    return int(number.group()) if number else 0
+
+
+def is_card_page(soup: BeautifulSoup) -> bool:
+    return soup.select_one(".nome_en_cards, .table-cards-row") is not None
+
+
+def parse_card_page(soup: BeautifulSoup, link: str) -> list[Offer]:
+    """Extract every in-stock row from a card page's table."""
+    name_en = soup.select_one(".nome_en_cards")
+    name_pt = soup.select_one(".nome_pt_cards")
+    card = (name_en or name_pt).get_text(strip=True) if (name_en or name_pt) else "(no name)"
+    store = store_name(link)
+
+    offers: list[Offer] = []
+    for row in soup.select(".table-cards-row"):
+        cells = {}
+        for cell in row.find_all("div", class_="table-cards-body-cell", recursive=False):
+            cells[_cell_label(cell)] = cell
+        if "preço" not in cells or "estoque" not in cells:
+            continue
+
+        quantity = _parse_quantity(_cell_text(cells["estoque"]))
+        price = _parse_price(_cell_text(cells["preço"]))
+        if quantity <= 0 or price is None:
+            continue
+
+        def field(label: str) -> str:
+            if label not in cells:
+                return ""
+            text = _cell_text(cells[label])
+            if not text:  # edition and language sometimes appear only in the tooltip
+                tooltip = cells[label].find("div", class_="tooltip")
+                text = tooltip.get_text(" ", strip=True) if tooltip else ""
+            return "" if text == "-" else text
+
+        offers.append(
+            Offer(
+                card=card,
+                store=store,
+                link=link,
+                edition=field("edição"),
+                language=field("idioma"),
+                condition=field("qualidade"),
+                extras=field("extras"),
+                price=price,
+                quantity=quantity,
+            )
+        )
+    return offers
+
+
+@dataclass
+class SearchResult:
+    offers: list[Offer]
+    match: str  # "exact", "partial", "out_of_stock" (card exists, no stock) or "none"
+    matches_found: int  # in-stock cards the store matched
+    matches_opened: int  # card pages actually opened (capped by MAX_ITEMS_PER_SEARCH)
+
+
+def _search_page(client: SiteClient, site: str, name: str, exact: bool, in_stock: bool) -> tuple[BeautifulSoup, str]:
+    """Run the store search and return (page, final url)."""
+    params = {
+        "view": "ecom/itens",
+        "busca": name,
+        "searchExactMatch": "1" if exact else "",
+        "txt_estoque": "1" if in_stock else "",
+        "txt_order": "1",
+        "txt_limit": "120",
+        "btFiltrar": "Filtrar",
+    }
+    soup, final_url = client.get(site_origin(site) + "/", params=params)
+    if not is_card_page(soup) and soup.select_one("input[name=txt_estoque], .cards") is None:
+        raise UnsupportedPlatformError(f"{store_name(site)} does not seem to use the supported store platform.")
+    return soup, final_url
+
+
+def _result_links(soup: BeautifulSoup, final_url: str) -> list[str]:
+    """Card page links in a search result (the page itself if the store redirected to it)."""
+    if is_card_page(soup):
+        return [final_url]
+    links: list[str] = []
+    for a in soup.select(".card-item .title a[href]"):
+        link = urljoin(final_url, a["href"])
+        if link not in links:
+            links.append(link)
+    return links
+
+
+def _collect_offers(client: SiteClient, soup: BeautifulSoup, final_url: str, match: str) -> SearchResult:
+    """Read the offers of every card in the result, opening at most MAX_ITEMS_PER_SEARCH pages."""
+    if is_card_page(soup):  # already downloaded, no need to open it again
+        return SearchResult(parse_card_page(soup, final_url), match, 1, 1)
+    links = _result_links(soup, final_url)
+    opened = links[:MAX_ITEMS_PER_SEARCH]
+    offers: list[Offer] = []
+    for link in opened:
+        page, card_url = client.get(link)
+        offers.extend(parse_card_page(page, card_url))
+    return SearchResult(offers, match, len(links), len(opened))
+
+
+def search_card(client: SiteClient, site: str, name: str) -> SearchResult:
+    """Search the store for the card and return its in-stock offers.
+
+    1. Exact name, in stock only.
+    2. If nothing: exact name ignoring stock, only to tell "out of stock" apart
+       from "not found" (no card page is opened).
+    3. If the card does not exist: partial name, in stock only
+       (e.g. "OP07-085" finds "Stussy (#OP07-085)").
+    """
+    soup, final_url = _search_page(client, site, name, exact=True, in_stock=True)
+    if _result_links(soup, final_url):
+        return _collect_offers(client, soup, final_url, "exact")
+
+    soup, final_url = _search_page(client, site, name, exact=True, in_stock=False)
+    if _result_links(soup, final_url):
+        return SearchResult([], "out_of_stock", 0, 0)
+
+    soup, final_url = _search_page(client, site, name, exact=False, in_stock=True)
+    if _result_links(soup, final_url):
+        return _collect_offers(client, soup, final_url, "partial")
+    return SearchResult([], "none", 0, 0)
+
+
+store_client = SiteClient()
+store_search_lock = threading.Lock()  # one search at a time, to avoid overloading the stores
+
+# Each user's own store and card lists, out of git.
+
+LISTS_PATH = Path(__file__).resolve().parent / "data" / "saved-lists.json"
+DEFAULT_LISTS = {
+    "sites": [
+        "https://www.epicone.com.br",
+        "https://www.epicgamesantos.com.br",
+        "https://www.bolovogames.com.br",
+        "https://www.arenageektcg.com.br",
+    ],
+    "cards": ["counterspell", "dispel"],
+}
+
+
+def clean_lists(data: object) -> dict[str, list[str]]:
+    """Check the lists and drop blank and repeated lines; raises ValueError if malformed."""
+    lists = {}
+    for key in DEFAULT_LISTS:
+        values = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            raise ValueError(f'"{key}" must be a list of texts')
+        lists[key] = list(dict.fromkeys(v.strip() for v in values if v.strip()))
+    return lists
+
+
+def save_lists(lists: dict[str, list[str]]) -> None:
+    LISTS_PATH.write_text(json.dumps(lists, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_lists() -> tuple[dict[str, list[str]], str]:
+    """The saved lists (the defaults if there is no file) and a message if the file is unusable."""
+    try:
+        return clean_lists(json.loads(LISTS_PATH.read_text(encoding="utf-8-sig"))), ""
+    except FileNotFoundError:
+        return DEFAULT_LISTS, ""
+    except (OSError, ValueError) as e:
+        return DEFAULT_LISTS, f"Could not read {LISTS_PATH.name}, showing the default lists: {e}"
+
+
+def fill_lists(page: str) -> str:
+    """Put the saved lists in the Store search page."""
+    lists, problem = load_lists()
+    values = {
+        "SITES": "\n".join(lists["sites"]),
+        "CARDS": "\n".join(lists["cards"]),
+        "LISTS_PROBLEM": problem,
+    }
+    # One pass, so that text inside a list is never taken for a placeholder.
+    return re.sub(r"<!--(SITES|CARDS|LISTS_PROBLEM)-->", lambda m: escape(values[m[1]]), page)
+
+
+# =============================================================================
 # Pages (HTML, CSS and JavaScript)
 # =============================================================================
 
@@ -888,26 +1359,43 @@ SHARED_CSS = r'''
 '''
 
 APP_NAME = "TCG Tools"
-NAV_LINKS = [("/", "Metagame"), ("/want-list", "Want list image")]
+# Where each page works: only on a computer, or on the website. The menus have them all,
+# starting with the ones that work there; the others are previews (see preview_page).
+LOCAL_NAV = [("/op-top-decks", "OP Top Decks"), ("/store-search", "Store search")]
+SITE_NAV = [("/metagame", "Metagame"), ("/want-list", "Want list image")]
 ACTIVE_LINK = ' class="active"'
-# The website (GitHub Pages) has the same pages as files. Links between them are relative,
-# because the site lives in a folder (https://user.github.io/tcg-tools/).
-SITE_FILES = {"/": "./", "/want-list": "want-list.html"}
+# The website's pages as files. Links between them are relative, because the site lives in
+# a folder (https://user.github.io/tcg-tools/).
+SITE_FILES = {
+    "/metagame": "./",  # the home page (index.html)
+    "/want-list": "want-list.html",
+    "/op-top-decks": "op-top-decks.html",
+    "/store-search": "store-search.html",
+}
 # What search engines (and link previews in messaging apps) show for each page of the website.
 SITE_META = {
-    "/": ("MTGO Challenge metagame: win rates of every deck",
+    "/metagame": ("MTGO Challenge metagame: win rates of every deck",
           "Win rates, play rates and matchups of the decks in the MTGO Challenges of FORMATS, "
           "over the last 30, 60 or 90 days, with sample decklists. Updated every day."),
     "/want-list": ("Want list image: your Magic card list as one picture",
                    "Paste the Magic: The Gathering cards you are looking for and get one picture of them, "
                    "with how many of each, to send in messaging apps instead of a list in text."),
+    "/op-top-decks": ("OP Top Decks: One Piece decks that topped large tournaments",
+                      "Preview of a free program for your computer that lists the One Piece Card Game decks "
+                      "that topped Large Official tournaments, by leader."),
+    "/store-search": ("Store search: card prices across Brazilian stores",
+                      "Preview of a free program for your computer that compares the price and stock of a "
+                      "card list across online stores in Brazil."),
 }
 
 
-def site_url() -> str:
-    """The website's address: https://<owner>.github.io/<repository>/."""
-    owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "vinithedev/tcg-tools").partition("/")
-    return f"https://{owner.lower()}.github.io/{repo}/"
+REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "vinithedev/tcg-tools")
+
+
+def site_url(path: str) -> str:
+    """The address of a page of the website: https://<owner>.github.io/<repository>/<file>."""
+    owner, _, repo = REPOSITORY.partition("/")
+    return f"https://{owner.lower()}.github.io/{repo}/{SITE_FILES[path].removeprefix('./')}"
 
 
 def site_meta(path: str, formats: list[str]) -> str:
@@ -918,7 +1406,7 @@ def site_meta(path: str, formats: list[str]) -> str:
     title, description = SITE_META[path]
     names = ", ".join(formats[:-1]) + f" and {formats[-1]}" if len(formats) > 1 else "".join(formats)
     description = description.replace("FORMATS", names or "every format")
-    url = site_url() + ("" if path == "/" else SITE_FILES[path])
+    url = site_url(path)
     return "".join(f"{tag}\n" for tag in (
         f'<meta name="description" content="{attr(description)}">',
         f'<link rel="canonical" href="{url}">',
@@ -936,7 +1424,7 @@ SW_REGISTER = ("<script>if ('serviceWorker' in navigator) "
                "navigator.serviceWorker.register('sw.js').catch(() => {});</script>\n")
 
 
-def render_page(html: str, path: str, static: bool = False, meta: str = "") -> str:
+def render_page(html: str, path: str, nav_links: list[tuple[str, str]], static: bool = False, meta: str = "") -> str:
     """Fill in the shared style and the top menu, marking the current page.
 
     The app name is added to the end of every page title ("Want list image | TCG Tools").
@@ -944,10 +1432,10 @@ def render_page(html: str, path: str, static: bool = False, meta: str = "") -> s
     meta: tags added after the title (the website's search engine metadata).
     """
     def href(p: str) -> str:
-        return SITE_FILES[p] if static else p
+        return SITE_FILES.get(p, "./") if static else p
 
     links = "".join(
-        f'<a href="{href(p)}"{ACTIVE_LINK if p == path else ""}>{label}</a>' for p, label in NAV_LINKS
+        f'<a href="{href(p)}"{ACTIVE_LINK if p == path else ""}>{label}</a>' for p, label in nav_links
     )
     nav = f'<header class="topbar"><a class="brand" href="{href("/")}">{APP_NAME}</a><nav>{links}</nav></header>'
     if static:
@@ -2104,6 +2592,568 @@ addEventListener('hashchange', () => {
 </html>
 '''
 
+OP_TOP_DECKS_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OP Top Decks</title>
+<style>
+/*SHARED_CSS*/
+  .wide { width: 100%; padding: 9px 10px; font: inherit; }
+  .filters { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
+  .filters input { width: 110px; padding: 6px 9px; font: inherit; }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--text); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.nowrap { white-space: nowrap; }
+  tr:hover td { background: var(--hover); }
+  .error { color: var(--error); }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>One Piece decks that topped Large Official tournaments</h1>
+
+  <section class="panel">
+    <label for="leaders">Leaders <span class="hint">separated by commas: "OP09 Buggy", "Buggy" (every set) or "OP09-042". Empty shows all.</span></label>
+    <input id="leaders" class="wide" spellcheck="false" autocomplete="off">
+    <div class="filters">
+      <div><label for="place">Place, up to</label><input id="place" type="number" min="1" placeholder="any"></div>
+      <div><label for="days">Last days</label><input id="days" type="number" min="0" placeholder="any"></div>
+      <div><label for="players">Min. players</label><input id="players" type="number" min="0" placeholder="any"></div>
+    </div>
+    <div class="actions">
+      <button id="update" class="secondary">Update now</button>
+      <button id="csv" class="secondary" disabled>Download CSV</button>
+      <span id="status" class="hint" role="status"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <p id="matched" class="hint"></p>
+    <p id="unknown" class="error hidden"></p>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th class="sortable num" data-field="place">Place</th>
+        <th class="sortable" data-field="player">Player</th>
+        <th class="sortable" data-field="deck">Leader</th>
+        <th class="sortable" data-field="event">Event</th>
+        <th class="sortable" data-field="date">Date</th>
+        <th class="sortable num" data-field="players">Players</th>
+        <th class="sortable num" data-field="top" title="Place divided by the number of players: lower is better">Top %</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="results"></tbody>
+    </table></div>
+    <p class="hint">Data from <a href="https://deckbuilder.egmanevents.com/optcg/tournaments" target="_blank" rel="noopener">Egman Events</a>.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULTS = { leaders: "OP09 Buggy, EB05 Nico Robin", place: "8", days: "30", players: "" };
+
+let data = { decks: [], leaders: [], format: "" };
+let visible = [];
+let sortOrder = { field: "date", asc: false };
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// "Monkey.D.Luffy" -> ["monkey", "d", "luffy"]; "OP09-042" stays in one piece.
+function words(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+}
+
+// Every word typed must start a word of the leader's name, set or code.
+function leaderMatches(typed, name) {
+  return typed.every((t) => name.some((w) => w.startsWith(t)));
+}
+
+function daysAgo(isoDate) {
+  const now = new Date();
+  return Math.max(0, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.parse(isoDate)) / 86400000));
+}
+
+function ageText(isoDate) {
+  const days = daysAgo(isoDate);
+  return days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function limit(id, whenEmpty) {
+  return $(id).value === "" ? whenEmpty : Number($(id).value);
+}
+
+function compare(a, b, field) {
+  if (field === "place") return a.place - b.place;
+  if (field === "players" || field === "top") return a[field] - b[field];
+  return a[field].localeCompare(b[field], "en", { numeric: true, sensitivity: "base" });
+}
+
+function render() {
+  const typed = $("leaders").value.split(",").map((t) => t.trim()).filter((t) => words(t).length);
+  const maxPlace = limit("place", Infinity), maxDays = limit("days", Infinity), minPlayers = limit("players", 0);
+  const terms = typed.map(words);
+
+  visible = data.decks.filter((d) =>
+    (!terms.length || terms.some((t) => leaderMatches(t, d.words)))
+    && d.place <= maxPlace && daysAgo(d.date) <= maxDays
+    && (!minPlayers || (d.players ?? 0) >= minPlayers));
+  // Events without a player count go last in both directions.
+  const missing = (d) => (d[sortOrder.field] == null ? 1 : 0);
+  visible.sort((a, b) => missing(a) - missing(b)
+    || (missing(a) ? 0 : (sortOrder.asc ? 1 : -1) * compare(a, b, sortOrder.field))
+    || b.date.localeCompare(a.date) || a.event.localeCompare(b.event) || a.place - b.place);
+
+  $("results").innerHTML = visible.map((d) => `
+    <tr>
+      <td class="num">${escapeHtml(d.place)}</td>
+      <td>${escapeHtml(d.player)}</td>
+      <td class="nowrap" title="${escapeHtml(d.code)}">${escapeHtml(d.deck)}</td>
+      <td>${escapeHtml(d.event)}</td>
+      <td class="nowrap">${escapeHtml(d.date)} <span class="hint">(${ageText(d.date)})</span></td>
+      <td class="num">${d.players ?? '<span class="hint">unknown</span>'}</td>
+      <td class="num">${d.top == null ? '<span class="hint">unknown</span>' : `${d.top.toFixed(2)}%`}</td>
+      <td class="nowrap">${d.link.startsWith("https://") ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener">View deck</a>` : ""}</td>
+    </tr>`).join("") || `<tr><td colspan="8" class="empty">${data.decks.length ? "No decks with these filters." : "No data yet."}</td></tr>`;
+
+  $("matched").textContent = data.decks.length ? `${visible.length} deck${visible.length === 1 ? "" : "s"} in ${data.format}` : "";
+  const unknown = data.decks.length ? typed.filter((t) => !data.leaderWords.some((l) => leaderMatches(words(t), l))) : [];
+  $("unknown").textContent = `No leader found for: ${unknown.join(", ")}`;
+  $("unknown").classList.toggle("hidden", !unknown.length);
+  $("csv").disabled = !visible.length;
+  document.querySelectorAll("th.sortable").forEach((th) => {
+    const arrow = th.dataset.field === sortOrder.field ? (sortOrder.asc ? " ▲" : " ▼") : "";
+    th.textContent = th.textContent.replace(/ [▲▼]$/, "") + arrow;
+  });
+}
+
+function useData(received) {
+  data = received;
+  data.decks.forEach((d) => {
+    d.words = words(`${d.code} ${d.deck}`);
+    d.top = d.players ? (d.place / d.players) * 100 : null;
+  });
+  data.leaderWords = [...data.leaders.map(words), ...data.decks.map((d) => d.words)];
+}
+
+async function load(refresh) {
+  $("update").disabled = true;
+  $("status").className = "hint";
+  $("status").textContent = refresh ? "Downloading the tournaments…" : "Loading the tournaments…";
+  try {
+    const resp = await fetch(refresh ? "/api/op-top-decks/update" : "/api/op-top-decks",
+      refresh ? { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" } : {});
+    const received = await resp.json();
+    if (received.error) throw new Error(received.error);
+    useData(received);
+    const updated = `Updated ${new Date(data.updated).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.`;
+    $("status").textContent = data.problem ? `Could not update: ${data.problem} Showing older data. ${updated}` : updated;
+    if (data.problem) $("status").className = "error";
+  } catch (e) {
+    $("status").textContent = `Could not load the tournaments: ${e.message}`;
+    $("status").className = "error";
+  }
+  $("update").disabled = false;
+  render();
+}
+
+function downloadCsv() {
+  const columns = { Place: "place", Player: "player", Leader: "deck", Event: "event", Date: "date", Players: "players", "Top %": "top", "View deck": "link" };
+  const cell = (v) => {
+    let text = String(v ?? "");
+    if (typeof v === "string" && /^[=+\-@]/.test(text)) text = `'${text}`;  // so Excel does not run a name as a formula
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const lines = [Object.keys(columns), ...visible.map((d) => Object.values(columns).map((f) => (f === "top" ? d.top?.toFixed(2) : d[f])))];
+  const url = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  Object.assign(document.createElement("a"), { href: url, download: "op-top-decks.csv" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+for (const [id, value] of Object.entries(DEFAULTS)) {
+  $(id).value = localStorage.getItem(`opTopDecks.${id}`) ?? value;
+  $(id).addEventListener("input", () => { localStorage.setItem(`opTopDecks.${id}`, $(id).value); render(); });
+}
+$("update").addEventListener("click", () => load(true));
+$("csv").addEventListener("click", downloadCsv);
+document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("click", () => {
+  const field = th.dataset.field;
+  sortOrder = { field, asc: sortOrder.field === field ? !sortOrder.asc : true };
+  render();
+}));
+load(false);
+</script>
+</body>
+</html>
+'''
+STORE_SEARCH_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store search</title>
+<style>
+/*SHARED_CSS*/
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .inputs { grid-template-columns: 1fr; } }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  progress { width: 220px; height: 10px; }
+  #status { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--text); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: var(--hover); }
+  .error { color: var(--error); }
+  .empty { color: var(--muted); font-style: italic; }
+  .filter { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .filter input { padding: 6px 9px; font: inherit; min-width: 220px; }
+  #log { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); max-height: 180px; overflow: auto; }
+  .liga-min { width: 90px; padding: 4px 7px; font: inherit; text-align: right; }
+  .liga-game { padding: 3px 4px; font-size: 13px; }
+  .cheaper { color: var(--good); }
+  .pricier { color: var(--error); }
+  td.nowrap { white-space: nowrap; }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <h1>Card search across stores</h1>
+
+  <section class="panel">
+    <div class="inputs">
+      <div>
+        <label for="sites">Sites <span class="hint">one per line</span></label>
+        <textarea id="sites" spellcheck="false" autocomplete="off"><!--SITES--></textarea>
+      </div>
+      <div>
+        <label for="cards">Cards <span class="hint">one per line, full or partial name</span></label>
+        <textarea id="cards" spellcheck="false" autocomplete="off"><!--CARDS--></textarea>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="search">Search</button>
+      <button id="stop" class="secondary hidden">Stop</button>
+      <button id="save-lists" class="secondary" title="Keep these sites and cards for the next time">Save lists</button>
+      <span id="save-status" class="hint"><!--LISTS_PROBLEM--></span>
+      <progress id="progress" class="hidden" value="0" max="1"></progress>
+      <span id="status"></span>
+    </div>
+  </section>
+
+  <section id="summary-section" class="panel hidden">
+    <h2>Lowest price per card</h2>
+    <p class="hint">Type the Liga minimum by hand (check it with the Liga link). Values are kept in this browser.</p>
+    <table>
+      <thead><tr><th>Card</th><th>Store</th><th>Condition</th><th class="num">Price</th><th class="num">Qty.</th><th></th>
+        <th>Liga</th><th class="num">Liga min.</th><th class="num">Store vs Liga</th></tr></thead>
+      <tbody id="summary"></tbody>
+    </table>
+  </section>
+
+  <section id="results-section" class="panel hidden">
+    <h2>All in-stock offers</h2>
+    <div class="filter">
+      <input id="filter" type="search" placeholder="Filter (card, store, edition, condition...)">
+      <span id="count" class="hint"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" data-field="card">Card</th>
+          <th class="sortable" data-field="store">Store</th>
+          <th class="sortable" data-field="edition">Edition</th>
+          <th class="sortable" data-field="language">Language</th>
+          <th class="sortable" data-field="condition">Condition</th>
+          <th class="sortable" data-field="extras">Extras</th>
+          <th class="sortable num" data-field="price">Price</th>
+          <th class="sortable num" data-field="quantity">Qty.</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+  </section>
+
+  <section id="log-section" class="panel hidden">
+    <h2>Progress</h2>
+    <ol id="log"></ol>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const CONDITION_ORDER = { M: 0, NM: 1, SP: 2, MP: 3, HP: 4, D: 5 };
+
+let offers = [];
+let sortOrder = { field: "price", asc: true };
+let stopRequested = false;
+
+function uniqueLines(text) {
+  return [...new Set(text.split("\n").map((l) => l.trim()).filter(Boolean))];
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function logLine(html) {
+  const li = document.createElement("li");
+  li.innerHTML = html;
+  // Scroll only inside the log box, never the page itself.
+  const log = $("log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 5;
+  log.appendChild(li);
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+function compare(a, b, field) {
+  if (field === "price" || field === "quantity") return a[field] - b[field];
+  if (field === "condition") return (CONDITION_ORDER[a.condition] ?? 9) - (CONDITION_ORDER[b.condition] ?? 9);
+  return String(a[field]).localeCompare(String(b[field]), "pt-BR", { sensitivity: "base" });
+}
+
+function storeLink(o) {
+  return `<a href="${escapeHtml(o.link)}" target="_blank" rel="noopener">open</a>`;
+}
+
+function renderResults() {
+  const term = $("filter").value.trim().toLowerCase();
+  const visible = offers
+    .filter((o) => !term || [o.card, o.store, o.edition, o.language, o.condition, o.extras].join(" ").toLowerCase().includes(term))
+    .sort((a, b) => (sortOrder.asc ? 1 : -1) * compare(a, b, sortOrder.field) || a.price - b.price);
+
+  $("results").innerHTML = visible.map((o) => `
+    <tr>
+      <td>${escapeHtml(o.card)}</td>
+      <td>${escapeHtml(o.store)}</td>
+      <td>${escapeHtml(o.edition)}</td>
+      <td>${escapeHtml(o.language)}</td>
+      <td>${escapeHtml(o.condition)}</td>
+      <td>${escapeHtml(o.extras)}</td>
+      <td class="num">${currency.format(o.price)}</td>
+      <td class="num">${o.quantity}</td>
+      <td>${storeLink(o)}</td>
+    </tr>`).join("") || `<tr><td colspan="9" class="empty">No offers.</td></tr>`;
+
+  $("count").textContent = `${visible.length} of ${offers.length} offers`;
+  document.querySelectorAll("th.sortable").forEach((th) => {
+    const arrow = th.dataset.field === sortOrder.field ? (sortOrder.asc ? " ▲" : " ▼") : "";
+    th.textContent = th.textContent.replace(/ [▲▼]$/, "") + arrow;
+  });
+}
+
+// Liga marketplaces. The Liga sites block automated access, so the program only
+// links to them; the user checks the minimum price there and types it in.
+const LIGA_SITES = {
+  magic: { label: "Magic", base: "https://www.ligamagic.com.br/" },
+  onepiece: { label: "One Piece", base: "https://www.ligaonepiece.com.br/" },
+  riftbound: { label: "Riftbound", base: "https://www.ligariftbound.com.br/" },
+  pokemon: { label: "Pokémon", base: "https://www.ligapokemon.com.br/" },
+};
+const ONE_PIECE_CODE = /\b(?:OP|ST|EB|PRB)\d{2}-\d{3}\b|\bP-\d{3}\b/i;
+
+function storageKey(kind, query) {
+  return `liga.${kind}.${query.toLowerCase()}`;
+}
+
+function ligaGame(query, cardName) {
+  const saved = localStorage.getItem(storageKey("game", query));
+  if (saved && LIGA_SITES[saved]) return saved;
+  return ONE_PIECE_CODE.test(query) || ONE_PIECE_CODE.test(cardName || "") ? "onepiece" : "magic";
+}
+
+function ligaUrl(game, query) {
+  return `${LIGA_SITES[game].base}?view=cards%2Fsearch&card=${encodeURIComponent(query)}&tipo=1`;
+}
+
+function parseMoney(text) {
+  // Accepts "9,98", "9.98", "R$ 1.234,56" and "1234.56".
+  let t = String(text).replace(/[^\d.,]/g, "");
+  if (!t) return NaN;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  return parseFloat(t);
+}
+
+function comparisonHtml(storePrice, ligaText) {
+  const liga = parseMoney(ligaText);
+  if (storePrice == null || !(liga > 0)) return "";
+  const diff = storePrice - liga;
+  const pct = Math.round((diff / liga) * 100);
+  if (Math.abs(diff) < 0.005) return `<span class="cheaper">same price</span>`;
+  const cls = diff < 0 ? "cheaper" : "pricier";
+  const word = diff < 0 ? "cheaper" : "more";
+  return `<span class="${cls}">${currency.format(Math.abs(diff))} ${word} (${pct > 0 ? "+" : ""}${pct}%)</span>`;
+}
+
+function ligaCells(query, cardName, storePrice) {
+  const game = ligaGame(query, cardName);
+  const ligaText = localStorage.getItem(storageKey("min", query)) || "";
+  const options = Object.entries(LIGA_SITES)
+    .map(([key, site]) => `<option value="${key}"${key === game ? " selected" : ""}>${site.label}</option>`).join("");
+  return `
+      <td class="nowrap"><select class="liga-game" data-query="${escapeHtml(query)}">${options}</select>
+        <a class="liga-link" href="${escapeHtml(ligaUrl(game, query))}" target="_blank" rel="noopener">check</a></td>
+      <td class="num"><input class="liga-min" inputmode="decimal" placeholder="R$" data-query="${escapeHtml(query)}"
+        data-price="${storePrice ?? ""}" value="${escapeHtml(ligaText)}"></td>
+      <td class="num nowrap liga-diff">${comparisonHtml(storePrice, ligaText)}</td>`;
+}
+
+function renderSummary(requestedCards) {
+  $("summary").innerHTML = requestedCards.map((requested) => {
+    const cardOffers = offers.filter((o) => o.query === requested);
+    if (!cardOffers.length) {
+      return `<tr><td>${escapeHtml(requested)}</td><td colspan="5" class="empty">not found or out of stock in the searched stores</td>
+      ${ligaCells(requested, "", null)}</tr>`;
+    }
+    const best = cardOffers.reduce((a, b) => (b.price < a.price ? b : a));
+    return `<tr>
+      <td>${escapeHtml(best.card)}</td>
+      <td>${escapeHtml(best.store)}</td>
+      <td>${escapeHtml(best.condition)}</td>
+      <td class="num">${currency.format(best.price)}</td>
+      <td class="num">${best.quantity}</td>
+      <td>${storeLink(best)}</td>
+      ${ligaCells(requested, best.card, best.price)}
+    </tr>`;
+  }).join("");
+}
+
+// Typing a Liga minimum updates only its own row, so the field keeps focus.
+$("summary").addEventListener("input", (e) => {
+  if (!e.target.classList.contains("liga-min")) return;
+  const query = e.target.dataset.query;
+  const text = e.target.value.trim();
+  if (text) localStorage.setItem(storageKey("min", query), text);
+  else localStorage.removeItem(storageKey("min", query));
+  const price = e.target.dataset.price === "" ? null : Number(e.target.dataset.price);
+  e.target.closest("tr").querySelector(".liga-diff").innerHTML = comparisonHtml(price, text);
+});
+
+$("summary").addEventListener("change", (e) => {
+  if (!e.target.classList.contains("liga-game")) return;
+  const query = e.target.dataset.query;
+  localStorage.setItem(storageKey("game", query), e.target.value);
+  e.target.closest("td").querySelector(".liga-link").href = ligaUrl(e.target.value, query);
+});
+
+function describeResult(r) {
+  if (r.match === "none") return "not found";
+  if (r.match === "out_of_stock") return "out of stock";
+  const n = r.offers.length;
+  let text = n ? `${n} offer(s)` : "out of stock";
+  if (r.match === "partial") text += " · partial match";
+  if (r.matches_found > 1) text += ` · ${r.matches_found} cards matched`;
+  if (r.matches_opened < r.matches_found) text += ` · only the first ${r.matches_opened} were checked`;
+  return text;
+}
+
+async function searchOne(site, card) {
+  const resp = await fetch("/api/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ site, card }),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+async function searchAll() {
+  const sites = uniqueLines($("sites").value);
+  const cards = uniqueLines($("cards").value);
+  if (!sites.length || !cards.length) {
+    $("status").textContent = "Enter at least one site and one card.";
+    return;
+  }
+
+  offers = [];
+  stopRequested = false;
+  $("log").innerHTML = "";
+  ["summary-section", "results-section", "log-section"].forEach((id) => $(id).classList.remove("hidden"));
+  $("search").disabled = true;
+  $("stop").classList.remove("hidden");
+  $("progress").classList.remove("hidden");
+
+  const total = sites.length * cards.length;
+  let done = 0;
+  $("progress").max = total;
+  $("progress").value = 0;
+
+  for (const site of sites) {
+    for (const card of cards) {
+      if (stopRequested) break;
+      $("status").textContent = `Searching "${card}" on ${site}…`;
+      try {
+        const r = await searchOne(site, card);
+        if (r.error) {
+          logLine(`<span class="error">${escapeHtml(r.store)} · ${escapeHtml(card)}: ${escapeHtml(r.error)}</span>`);
+        } else {
+          r.offers.forEach((o) => offers.push({ ...o, query: card }));
+          logLine(`${escapeHtml(r.store)} · ${escapeHtml(card)}: ${describeResult(r)}`);
+        }
+      } catch (e) {
+        logLine(`<span class="error">${escapeHtml(site)} · ${escapeHtml(card)}: ${escapeHtml(e.message)}</span>`);
+      }
+      $("progress").value = ++done;
+      renderSummary(cards);
+      renderResults();
+    }
+    if (stopRequested) break;
+  }
+
+  $("status").textContent = stopRequested
+    ? `Stopped: ${done} of ${total} searches done.`
+    : `Done: ${offers.length} offers in ${total} searches.`;
+  $("search").disabled = false;
+  $("stop").classList.add("hidden");
+  $("progress").classList.add("hidden");
+}
+
+async function saveLists() {
+  const lists = { sites: uniqueLines($("sites").value), cards: uniqueLines($("cards").value) };
+  $("save-lists").disabled = true;
+  try {
+    const resp = await fetch("/api/lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lists),
+    });
+    const r = await resp.json();
+    $("save-status").textContent = r.error ? `Not saved: ${r.error}` : "Lists saved.";
+  } catch (e) {
+    $("save-status").textContent = `Not saved: ${e.message}`;
+  }
+  $("save-lists").disabled = false;
+}
+
+$("search").addEventListener("click", searchAll);
+$("save-lists").addEventListener("click", saveLists);
+["sites", "cards"].forEach((id) => $(id).addEventListener("input", () => { $("save-status").textContent = ""; }));
+$("stop").addEventListener("click", () => { stopRequested = true; $("status").textContent = "Stopping after the current search…"; });
+$("filter").addEventListener("input", renderResults);
+document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("click", () => {
+  const field = th.dataset.field;
+  sortOrder = { field, asc: sortOrder.field === field ? !sortOrder.asc : true };
+  renderResults();
+}));
+</script>
+</body>
+</html>
+'''
 # Keeps Scryfall's card pictures and mana symbols on the visitor's computer, so a card
 # seen once is not downloaded again (the browser's own cache may drop it sooner).
 SERVICE_WORKER = r'''// Card pictures and mana symbols from Scryfall, kept on this computer.
@@ -2143,16 +3193,78 @@ async function trim(cache) {
 }
 '''
 
-PAGES = {"/": METAGAME_PAGE, "/want-list": WANT_LIST_PAGE}
+PAGES = {
+    "/metagame": METAGAME_PAGE,
+    "/want-list": WANT_LIST_PAGE,
+    "/op-top-decks": OP_TOP_DECKS_PAGE,
+    "/store-search": STORE_SEARCH_PAGE,
+}
 PAGE_ALIASES = {"/index.html": "/"}
+
+# Shown where a page does not work: a notice and a screenshot of it.
+PREVIEW_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><!--LABEL--></title>
+<style>
+/*SHARED_CSS*/
+  .notice { border-left: 4px solid var(--accent); }
+  .notice p { margin: 0 0 6px; }
+  .notice p:last-child { margin: 0; }
+  .shot { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<!--NAV-->
+<main>
+  <section class="panel notice" role="note"><!--NOTICE--></section>
+  <figure>
+    <figcaption class="hint">Example of the page (an image, not the page itself).<!--CREDIT--></figcaption>
+    <img class="shot" src="screenshots/<!--IMAGE-->" alt="Screenshot of the <!--LABEL--> page">
+  </figure>
+</main>
+</body>
+</html>
+'''
+SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots"
+# Each screenshot's file, and the README section on how to use the pages that need a computer.
+SCREENSHOTS = {
+    "/metagame": "metagame.png",
+    "/want-list": "want-list.png",
+    "/op-top-decks": "op-top-decks.png",
+    "/store-search": "store-search.png",
+}
+README_SECTIONS = {"/op-top-decks": "op-top-decks-one-piece", "/store-search": "store-search-brazil"}
+
+
+def preview_page(path: str) -> str:
+    """The preview of a page, for the place where it does not work."""
+    label = dict(LOCAL_NAV + SITE_NAV)[path]
+    if path in README_SECTIONS:
+        guide = f"https://github.com/{REPOSITORY}#{README_SECTIONS[path]}"
+        notice = (f"<p><b>This is only a preview.</b> {label} does not work on this website: it only works "
+                  "after you download the program and run it on your own computer.</p>"
+                  f'<p><a href="{guide}">How to download and run it</a></p>')
+    else:
+        notice = (f"<p><b>This is only a preview.</b> {label} works on the website, not in this program.</p>"
+                  f'<p><a href="{site_url(path)}" target="_blank" rel="noopener">Open {label} online</a></p>')
+    credit = (f' Data from <a href="{OP_TOURNAMENTS_PAGE}" target="_blank" rel="noopener">Egman Events</a>.'
+              if path == "/op-top-decks" else "")
+    return (PREVIEW_PAGE.replace("<!--CREDIT-->", credit).replace("<!--LABEL-->", label).replace("<!--NOTICE-->", notice)
+            .replace("<!--IMAGE-->", SCREENSHOTS[path]))
 
 # =============================================================================
 # Local server
 # =============================================================================
 
 
-
 class Handler(BaseHTTPRequestHandler):
+    working, previews = LOCAL_NAV, SITE_NAV  # --site-pages swaps them
+
     def _respond(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -2167,16 +3279,31 @@ class Handler(BaseHTTPRequestHandler):
         parts = urlsplit(self.path)
         path, query = parts.path, {k: v[-1] for k, v in parse_qs(parts.query).items()}
         path = PAGE_ALIASES.get(path, path)
+        if path == "/":
+            path = self.working[0][0]
         if path in PAGES:
-            html = render_page(PAGES[path], path)
+            preview = path in dict(self.previews)
+            html = render_page(preview_page(path) if preview else PAGES[path], path, self.working + self.previews)
+            if path == "/store-search" and not preview:
+                html = fill_lists(html)
             self._respond(200, html.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/sw.js":
             self._respond(200, SERVICE_WORKER.encode("utf-8"), "text/javascript; charset=utf-8")
+        elif path.removeprefix("/screenshots/") in SCREENSHOTS.values():
+            self._screenshot(path.removeprefix("/screenshots/"))
         elif path.startswith("/api/metagame/"):
             self._metagame_get(path.removeprefix("/api/metagame/"), query)
+        elif path == "/api/op-top-decks":
+            self._op_top_decks(refresh=False)
         elif path.startswith("/card-image/"):
             self._card_image(path.removeprefix("/card-image/").removesuffix(".jpg"))
         else:
+            self._respond(404, b"Not found", "text/plain")
+
+    def _screenshot(self, name: str) -> None:
+        try:
+            self._respond(200, (SCREENSHOTS_DIR / name).read_bytes(), "image/png")
+        except OSError:
             self._respond(404, b"Not found", "text/plain")
 
     def _card_image(self, card_id: str) -> None:
@@ -2198,6 +3325,49 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "max-age=604800")
         self.end_headers()
         self.wfile.write(body)
+
+    def _op_top_decks(self, refresh: bool) -> None:
+        try:
+            data = op_top_decks_data(refresh)
+        except (OpDownloadError, OSError) as e:
+            self._json(502, {"error": str(e)})
+        else:
+            self._json(200, data)
+
+    # ---- Store search API ------------------------------------------------------
+
+    def _save_lists(self) -> None:
+        # Other websites cannot send JSON here (CORS), so they cannot change the lists.
+        if self.headers.get_content_type() != "application/json":
+            self._json(415, {"error": "Send the lists as application/json."})
+            return
+        try:
+            save_lists(clean_lists(self._read_json()))
+        except ValueError as e:
+            self._json(400, {"error": f"Invalid lists: {e}"})
+        except OSError as e:
+            self._json(500, {"error": f"Could not write {LISTS_PATH.name}: {e}"})
+        else:
+            self._json(200, {"error": None})
+
+    def _search_store(self) -> None:
+        try:
+            request = self._read_json()
+            site, card = request["site"].strip(), request["card"].strip()
+        except (ValueError, KeyError, AttributeError):
+            self._json(400, {"error": "Invalid request: send 'site' and 'card'."})
+            return
+
+        store = store_name(site)
+        try:
+            with store_search_lock:
+                result = search_card(store_client, site, card)
+        except (BlockedError, UnsupportedPlatformError, RateLimitedError, PermissionError) as e:
+            self._json(200, {"store": store, "offers": [], "error": str(e)})
+        except requests.RequestException as e:
+            self._json(200, {"store": store, "offers": [], "error": f"Failed to access {store}: {e}"})
+        else:
+            self._json(200, {"store": store, "error": None, **asdict(result)})
 
     # ---- Challenge metagame API ------------------------------------------------
 
@@ -2278,6 +3448,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/metagame/stop":
             metagame_download.stop()
             self._json(200, {"stopping": True})
+            return
+        # Other websites cannot send JSON here (CORS), so they cannot start downloads.
+        if self.path == "/api/op-top-decks/update" and self.headers.get_content_type() == "application/json":
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self._op_top_decks(refresh=True)
+            return
+        if self.path == "/api/lists":
+            self._save_lists()
+            return
+        if self.path == "/api/search":
+            self._search_store()
             return
         self._respond(404, b"Not found", "text/plain")
 
@@ -2391,13 +3572,19 @@ def build_site(out: Path, update: bool = True) -> int:
         print(f"{fmt}: website data written", flush=True)
     _write_json(data_dir / "formats.json", {"formats": shown, "downloaded": shown, "updated": stamp})
 
-    for page, html in PAGES.items():
-        name = "index.html" if page == "/" else SITE_FILES[page]
-        (out / name).write_text(render_page(html, page, static=True, meta=site_meta(page, shown)), encoding="utf-8")
+    (out / "screenshots").mkdir(exist_ok=True)
+    for page, file in SITE_FILES.items():
+        html = PAGES[page]
+        if page in dict(LOCAL_NAV):
+            html = preview_page(page)
+            shutil.copy(SCREENSHOTS_DIR / SCREENSHOTS[page], out / "screenshots")
+        name = "index.html" if file == "./" else file
+        (out / name).write_text(render_page(html, page, SITE_NAV + LOCAL_NAV, static=True, meta=site_meta(page, shown)),
+                                encoding="utf-8")
     # The list of pages for search engines (give its address in Google Search Console).
     # The views inside the Metagame (#pauper, #pauper/ruby-storm) are one page to them.
-    urls = "".join(f"  <url><loc>{site_url()}{'' if p == '/' else SITE_FILES[p]}</loc>"
-                   f"<lastmod>{stamp[:10]}</lastmod></url>\n" for p in PAGES)
+    urls = "".join(f"  <url><loc>{site_url(p)}</loc>"
+                   f"<lastmod>{stamp[:10]}</lastmod></url>\n" for p in SITE_FILES)
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{urls}</urlset>\n", encoding="utf-8")
@@ -2415,8 +3602,10 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=f"{APP_NAME}: the program, or the website's files")
-    parser.add_argument("--port", type=int, default=8766)  # 8765 is Store search's
+    parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--site-pages", action="store_true",
+                        help="make the website's pages (Metagame and Want list image) work here, not the local ones")
     parser.add_argument("--build-site", metavar="DIR",
                         help="download what is new for every format, then write the website to DIR")
     parser.add_argument("--no-update", action="store_true",
@@ -2429,6 +3618,9 @@ def main() -> None:
             merge_saved_data(Path(args.merge_from))
         sys.exit(build_site(Path(args.build_site), update=not args.no_update))
 
+    if args.site_pages:
+        Handler.working, Handler.previews = SITE_NAV, LOCAL_NAV
+
     url = f"http://localhost:{args.port}"
     try:
         server = ExclusiveServer(("127.0.0.1", args.port), Handler)
@@ -2438,6 +3630,12 @@ def main() -> None:
         if not args.no_browser:
             webbrowser.open(url)
         return
+
+    if not LISTS_PATH.exists():  # so that it can also be edited by hand
+        try:
+            save_lists(DEFAULT_LISTS)
+        except OSError as e:
+            print(f"Could not create {LISTS_PATH.name}: {e}")
 
     print(APP_NAME)
     print(f"The page opens in the browser at {url}")

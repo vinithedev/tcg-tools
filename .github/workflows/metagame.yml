@@ -17,6 +17,7 @@ on:
       - tcg_tools.py
       - requirements.txt
       - data/**
+      - screenshots/**
       - .github/workflows/metagame.yml
 
 permissions:
